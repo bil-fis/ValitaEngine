@@ -1,0 +1,49 @@
+Valita Gal-game Engine
+Copyright 2025 林晚晚ss
+
+This product includes software and resources from third parties.
+
+===========================================================================
+
+1. Iconfont Icons
+
+Valita Engine uses icons from Iconfont (阿里巴巴矢量图标库).
+These icons are used for the control bar buttons.
+
+Iconfont: https://www.iconfont.cn/
+
+License: Various licenses (please check individual icon licenses)
+Attribution: Icons provided by Iconfont
+
+Note: Please ensure you have the appropriate license for any icons used
+in your project. Check the license information for each icon on the
+Iconfont website.
+
+===========================================================================
+
+2. HarmonyOS Sans Font
+
+Valita Engine uses the HarmonyOS Sans font for text display.
+
+Font: HarmonyOS Sans Regular
+Source: Huawei HarmonyOS
+License: Commercial Free License
+
+From Huawei's font documentation:
+"HarmonyOS Sans is free for commercial use. Users can use it in any
+commercial scenario without paying licensing fees."
+
+For more information about HarmonyOS Sans:
+https://developer.huawei.com/consumer/cn/design/harmonyos-icon/
+
+Note: This font file is included in the engine/font directory.
+
+===========================================================================
+
+Additional Information
+
+- Apache License 2.0 applies to the Valita Engine source code
+- Third-party resources may have their own licensing terms
+- Please review and comply with all applicable licenses for your use case
+
+For questions about licensing, please contact the project maintainers.

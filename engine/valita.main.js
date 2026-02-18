@@ -1,0 +1,1896 @@
+/**
+ * Valita Gal-game Engine
+ * Version 0.0.1 alpha
+ * 
+ * A lightweight, browser-based visual novel engine for creating interactive story games.
+ * Supports character display, animations, audio playback, background transitions, and visual effects.
+ * 
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * 
+ * @author 林晚晚ss
+ * @license Apache-2.0
+ */
+
+// =============================================================================
+// GLOBAL VARIABLES
+// =============================================================================
+
+// Timers
+let skipTimer = null;  // Timer for skip mode auto-advancement
+
+// DOM Elements
+let nameTag;        // Character name display element
+let messageBox;     // Dialogue message display element
+let nextIndicator;  // "Next" indicator element (▼)
+
+// Character Data Storage
+// Structure: { characterName: { stateName: imageUrl, ... }, ... }
+let characterData = {};
+
+// Audio Instances
+let currentBgm = null;    // Background music audio object
+let currentVoice = null;  // Voice audio object
+let sndAudios = [];       // Array of sound effect audio objects
+
+// Game State Management
+let gameState = {
+    // Array of dialogue history entries
+    // Structure: { name: string, text: string, voice: string, instruction: number }
+    history: [],
+    
+    // Index of currently displayed history entry (-1 = not in history browsing mode)
+    historyIndex: -1,
+    
+    // Global mute state
+    isMuted: false,
+    
+    // Skip mode state (auto-advances through dialogue)
+    skipMode: false,
+    
+    // Volume settings (0.0 - 1.0)
+    bgmVolume: 0.8,
+    voiceVolume: 1.0,
+    sndVolume: 0.6
+};
+
+// Current dialogue line tracking
+let currentLine = 0;
+let currentVoiceUrl = "";  // Voice URL for current dialogue line
+
+// Script Execution
+let script = [];           // Array of script instructions
+let currentInstruction = 0; // Index of current instruction being executed
+let waitingForClick = false; // Flag indicating if engine is waiting for user input
+
+// Typewriter Effect State
+let isTyping = false;      // Flag indicating if text is being typed
+let typingTimer = null;    // Timer for typewriter effect
+let fullMessage = "";      // Complete message to be typed
+
+// Title Screen
+let titleScreen = null;    // Reference to title screen element
+
+// =============================================================================
+// INITIALIZATION
+// =============================================================================
+
+/**
+ * Window load event handler - initializes the engine
+ */
+window.onload = () => {
+    console.log("Valita Engine Loaded");
+    
+    // Initialize UI components
+    useDefaultUI();
+    createContent();
+    
+    // Load localization
+    loadLanguage();
+    
+    // Load script generator and user scripts
+    loadScript("engine/scriptGen.js");
+    loadScript("userscripts/main.js");
+    
+    // Initialize visual effects engine
+    EffectEngine.init(document.getElementById('effect-canvas'));
+    
+    // Initial UI state setup
+    hideDialogBox();
+    toggleControlBar();
+};
+
+/**
+ * Loads the default CSS stylesheet for the engine
+ */
+function useDefaultUI() {
+    loadCSS("engine/css/valita.main.css");
+}
+
+/**
+ * Dynamically loads a JavaScript file
+ * @param {string} url - URL of the script to load
+ */
+function loadScript(url) {
+    const script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src = url;
+    document.body.appendChild(script);
+}
+
+/**
+ * Dynamically loads a CSS stylesheet
+ * @param {string} url - URL of the stylesheet to load
+ */
+function loadCSS(url) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = url;
+    link.type = "text/css";
+    document.head.appendChild(link);
+}
+
+// =============================================================================
+// DIALOGUE SYSTEM
+// =============================================================================
+
+/**
+ * Displays a dialogue line with typewriter effect
+ * @param {string} name - Character name to display
+ * @param {string} text - Dialogue text to display
+ * @param {string} voiceUrl - Optional URL for voice audio
+ */
+function showSayLine(name, text, voiceUrl) {
+    // Clear any existing typing timer
+    if (typingTimer) clearTimeout(typingTimer);
+    
+    // Set up dialogue display
+    nameTag.textContent = name;
+    fullMessage = text;
+    messageBox.textContent = '';
+    nextIndicator.style.opacity = '0';
+    nextIndicator.textContent = '▼';
+    currentVoiceUrl = voiceUrl || '';
+    
+    // Play voice audio if available
+    if (currentVoiceUrl && !gameState.isMuted) {
+        playVoice(currentVoiceUrl);
+    }
+    
+    // Start typewriter effect
+    isTyping = true;
+    let index = 0;
+    
+    /**
+     * Recursive function to type characters one at a time
+     */
+    function typeNextChar() {
+        if (index < fullMessage.length) {
+            // Add next character
+            messageBox.textContent += fullMessage[index];
+            index++;
+            // Schedule next character (50ms delay)
+            typingTimer = setTimeout(typeNextChar, 50);
+        } else {
+            // Typing complete
+            isTyping = false;
+            typingTimer = null;
+            finishSayLine();
+        }
+    }
+    
+    typeNextChar();
+}
+
+/**
+ * Completes a dialogue line (called after typing finishes or user skips)
+ * Saves the dialogue to history and prepares for next line
+ */
+function finishSayLine() {
+    // Save current dialogue to history with instruction index
+    gameState.history.push({
+        name: nameTag.textContent,
+        text: messageBox.textContent,
+        voice: currentVoiceUrl,
+        instruction: currentInstruction - 1  // Save corresponding instruction index
+    });
+    
+    // Update history index if not in browsing mode
+    if (gameState.historyIndex === -1) {
+        gameState.historyIndex = gameState.history.length - 1;
+    }
+    
+    // Update next indicator
+    nextIndicator.textContent = (currentInstruction < script.length) ? '▼' : 'END';
+    nextIndicator.style.opacity = '1';
+    
+    // Set waiting state
+    waitingForClick = true;
+}
+
+// =============================================================================
+// CONTENT CREATION
+// =============================================================================
+
+/**
+ * Creates the main game UI structure
+ * This function builds the DOM tree for:
+ * - Background layers
+ * - Character container
+ * - Effect canvas
+ * - Dialogue box
+ * - Control bar
+ */
+function createContent() {
+    // Main content container
+    const content = document.createElement("div");
+    content.classList.add("content-div");
+    document.body.appendChild(content);
+    
+    // Background layers (double buffering for smooth transitions)
+    const background1 = document.createElement("img");
+    background1.id = "background";
+    background1.classList.add("background", "active");
+    content.appendChild(background1);
+    
+    const background2 = document.createElement("img");
+    background2.id = "background2";
+    background2.classList.add("background");
+    content.appendChild(background2);
+    
+    // Character container
+    const charactersDiv = document.createElement("div");
+    charactersDiv.classList.add("characters");
+    content.appendChild(charactersDiv);
+    
+    // Visual effects canvas
+    const effectCanvas = document.createElement("canvas");
+    effectCanvas.id = "effect-canvas";
+    effectCanvas.classList.add("effect-layer");
+    content.appendChild(effectCanvas);
+    
+    // Dialogue box
+    const dialog = document.createElement("div");
+    dialog.classList.add("dialog-box");
+    
+    const nameElement = document.createElement("div");
+    nameElement.classList.add("name-tag");
+    
+    const messageElement = document.createElement("div");
+    messageElement.classList.add("message");
+    
+    const nextElement = document.createElement("div");
+    nextElement.classList.add("next-indicator");
+    nextElement.innerHTML = "▼";
+    
+    dialog.appendChild(nameElement);
+    dialog.appendChild(messageElement);
+    dialog.appendChild(nextElement);
+    
+    // Control bar with buttons
+    const controlBar = document.createElement("div");
+    controlBar.classList.add("control-bar");
+    
+    const buttons = [
+        { id: 'prev', text: 'Previous' },
+        { id: 'next', text: 'Next' },
+        { id: 'skip', text: 'Skip' },
+        { id: 'revoice', text: 'Replay' },
+        { id: 'mute', text: 'Mute' },
+        { id: 'history', text: 'History' },
+        { id: 'settings', text: 'Settings' },
+        { id: 'save', text: 'Save' },
+        { id: 'load', text: 'Load' },
+        { id: 'quit', text: 'Quit' }
+    ];
+    
+    buttons.forEach(btn => {
+        const button = document.createElement("button");
+        button.id = 'btn-' + btn.id;
+        button.classList.add('control-btn');
+        button.setAttribute('data-id', btn.id);
+        
+        // Button icon
+        const img = document.createElement('img');
+        img.src = 'engine/img/controls/' + btn.id + '.png';
+        img.alt = btn.text;
+        button.appendChild(img);
+        
+        // Button text label
+        const textSpan = document.createElement('span');
+        textSpan.classList.add('btn-text');
+        textSpan.textContent = btn.text;
+        button.appendChild(textSpan);
+        
+        // Button click handler
+        button.addEventListener('click', function(e) {
+            e.stopPropagation();
+            handleControlButton(btn.id);
+        });
+        
+        controlBar.appendChild(button);
+    });
+    
+    // Dialog wrapper for layout
+    const dialogWrapper = document.createElement("div");
+    dialogWrapper.classList.add("dialog-wrapper");
+    dialogWrapper.appendChild(dialog);
+    content.appendChild(dialogWrapper);
+    content.appendChild(controlBar);
+    
+    // Store references to DOM elements
+    nameTag = document.querySelector('.name-tag');
+    messageBox = document.querySelector('.message');
+    nextIndicator = document.querySelector('.next-indicator');
+    
+    // Attach click handler to dialog box
+    document.querySelector('.dialog-box').addEventListener('click', doNext);
+    
+    // Handle window resize for canvas
+    window.addEventListener('resize', () => {
+        effectCanvas.width = content.clientWidth;
+        effectCanvas.height = content.clientHeight;
+    });
+    
+    // Initial canvas size
+    effectCanvas.width = content.clientWidth;
+    effectCanvas.height = content.clientHeight;
+}
+
+// =============================================================================
+// SCRIPT EXECUTION
+// =============================================================================
+
+/**
+ * Executes the next instruction in the script
+ * This function is called automatically after each instruction completes
+ */
+function executeNext() {
+    // Don't auto-advance if waiting for user click (after say instruction)
+    if (waitingForClick) return;
+    
+    if (currentInstruction < script.length) {
+        // Execute next instruction
+        const ins = script[currentInstruction];
+        executeInstruction(ins);
+    } else {
+        // Script has finished
+        console.log('Script execution complete');
+        nextIndicator.textContent = 'END';
+        nextIndicator.style.opacity = '1';
+    }
+}
+
+/**
+ * Executes a single script instruction
+ * @param {Object} ins - Instruction object with type and parameters
+ */
+function executeInstruction(ins) {
+    console.log('Executing instruction:', ins);
+    
+    switch (ins.type) {
+        case 'say':
+            // Display dialogue line
+            showSayLine(ins.name, ins.text, ins.voice);
+            waitingForClick = true;
+            currentInstruction++;
+            break;
+            
+        case 'bg':
+            // Load background image (layer 1)
+            loadBackground(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'bgNext':
+            // Load background image to next layer (for transitions)
+            loadNextBackground(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'bgSwitch':
+            // Switch between background layers
+            switchBackgroundImage();
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'setCharacter':
+            // Register character with available states
+            setCharacter(ins.name, ins.options);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'charFace':
+            // Change character expression
+            showCharacter(ins.name, { status: ins.face, position: ins.position });
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'showCharacter':
+            // Show character at specified position
+            showCharacter(ins.name, ins.option);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'hideCharacter':
+            // Hide character
+            hideCharacter(ins.name);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'anim':
+            // Play character animation
+            animateCharacter(ins.name, ins.anim, {
+                duration: ins.options?.duration,
+                onComplete: function() {
+                    currentInstruction++;
+                    executeNext();
+                }
+            });
+            break;
+            
+        case 'bgm':
+            // Play background music
+            playBgm(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'stopBgm':
+            // Stop background music
+            stopBgm();
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'voice':
+            // Play voice audio
+            playVoice(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'stopVoice':
+            // Stop voice audio
+            stopVoice();
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'snd':
+            // Play sound effect
+            playSnd(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'stopSnd':
+            // Stop all sound effects
+            stopSnd();
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'effect':
+            // Start visual effect
+            EffectEngine.start(ins.effect, ins.options);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'stopEffect':
+            // Stop visual effect
+            EffectEngine.stop();
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'wait':
+            // Wait for specified duration
+            setTimeout(function() {
+                currentInstruction++;
+                executeNext();
+            }, ins.duration);
+            break;
+            
+        case 'title':
+            // Show title screen
+            showTitle(ins.option);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'label':
+            // Label marker for jump targets (no action needed)
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'jump':
+            // Jump to specified label
+            const targetIndex = script.findIndex(item => item.type === 'label' && item.name === ins.label);
+            if (targetIndex !== -1) {
+                currentInstruction = targetIndex + 1;
+            } else {
+                console.error('Label not found:', ins.label);
+                currentInstruction++;
+            }
+            executeNext();
+            break;
+            
+        default:
+            console.warn('Unknown instruction type:', ins.type);
+            currentInstruction++;
+            executeNext();
+    }
+}
+
+// =============================================================================
+// USER INPUT HANDLING
+// =============================================================================
+
+/**
+ * Handles user click to advance dialogue
+ * This function manages both normal progression and history navigation
+ */
+function doNext() {
+    // Exit skip mode on manual interaction
+    if (gameState.skipMode) {
+        gameState.skipMode = false;
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
+    }
+    
+    if (isTyping) {
+        // If typing in progress, show full text immediately
+        if (typingTimer) clearTimeout(typingTimer);
+        messageBox.textContent = fullMessage;
+        isTyping = false;
+        finishSayLine();
+    } else if (waitingForClick) {
+        // If waiting for click, check if in history browsing mode
+        
+        if (gameState.historyIndex !== -1 && gameState.historyIndex < gameState.history.length - 1) {
+            // In history browsing mode - advance to next history entry
+            gameState.historyIndex++;
+            const nextHistory = gameState.history[gameState.historyIndex];
+            
+            nameTag.textContent = nextHistory.name;
+            messageBox.textContent = nextHistory.text;
+            fullMessage = nextHistory.text;
+            currentVoiceUrl = nextHistory.voice || '';
+            
+            stopVoice();
+            if (currentVoiceUrl && !gameState.isMuted) {
+                playVoice(currentVoiceUrl);
+            }
+            
+            isTyping = false;
+            if (typingTimer) {
+                clearTimeout(typingTimer);
+                typingTimer = null;
+            }
+            
+            waitingForClick = true;
+            nextIndicator.textContent = '▼';
+            nextIndicator.style.opacity = '1';
+            return;
+        }
+        
+        // Exit history browsing mode and continue script
+        if (gameState.historyIndex !== -1) {
+            gameState.historyIndex = -1;
+            // Set instruction index to continue from where we left off
+            if (gameState.history.length > 0) {
+                currentInstruction = gameState.history[gameState.history.length - 1].instruction + 1;
+            }
+        }
+        
+        waitingForClick = false;
+        executeNext();
+    } else {
+        // Not in waiting state - may be resuming after history navigation
+        if (gameState.history.length > 0 && currentInstruction < script.length) {
+            const nextIns = script[currentInstruction];
+            if (nextIns) {
+                executeInstruction(nextIns);
+            }
+        } else if (currentInstruction >= script.length) {
+            console.log('Script has ended');
+        } else {
+            console.warn('doNext called but not in valid state');
+        }
+    }
+}
+
+/**
+ * Handles control bar button clicks
+ * @param {string} action - Action identifier for the button
+ */
+function handleControlButton(action) {
+    switch (action) {
+        case 'prev': showPrevLine(); break;
+        case 'next': doNext(); break;
+        case 'skip': toggleSkipMode(); break;
+        case 'revoice': replayVoice(); break;
+        case 'mute': toggleMute(); break;
+        case 'history': showHistory(); break;
+        case 'settings': openSettings(); break;
+        case 'save': saveGame(); break;
+        case 'load': loadGame(); break;
+        case 'quit': quitGame(); break;
+        default: console.warn('Unknown action:', action);
+    }
+}
+
+/**
+ * Displays previous dialogue line (history navigation)
+ */
+function showPrevLine() {
+    // Exit skip mode on manual interaction
+    if (gameState.skipMode) {
+        gameState.skipMode = false;
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
+    }
+    
+    // Cannot go back if no history
+    if (gameState.history.length < 1) return;
+    
+    // Enter history browsing mode if not already
+    if (gameState.historyIndex === -1) {
+        gameState.historyIndex = gameState.history.length - 1;
+    }
+    
+    // Go back to previous history entry
+    if (gameState.historyIndex > 0) {
+        gameState.historyIndex--;
+        const prev = gameState.history[gameState.historyIndex];
+        
+        nameTag.textContent = prev.name;
+        messageBox.textContent = prev.text;
+        fullMessage = prev.text;
+        currentVoiceUrl = prev.voice || '';
+        
+        stopVoice();
+        if (currentVoiceUrl && !gameState.isMuted) {
+            playVoice(currentVoiceUrl);
+        }
+        
+        isTyping = false;
+        if (typingTimer) {
+            clearTimeout(typingTimer);
+            typingTimer = null;
+        }
+        
+        waitingForClick = true;
+        nextIndicator.textContent = '▼';
+        nextIndicator.style.opacity = '1';
+    } else {
+        // At first history entry - clear dialog
+        if (nameTag) nameTag.textContent = '';
+        if (messageBox) messageBox.textContent = '';
+        fullMessage = '';
+        currentVoiceUrl = '';
+        stopVoice();
+        isTyping = false;
+        if (typingTimer) {
+            clearTimeout(typingTimer);
+            typingTimer = null;
+        }
+        waitingForClick = false;
+        gameState.historyIndex = -1;
+        nextIndicator.style.opacity = '0';
+    }
+}
+
+/**
+ * Toggles skip mode (auto-advances through dialogue)
+ */
+function toggleSkipMode() {
+    gameState.skipMode = !gameState.skipMode;
+    console.log('Skip mode:', gameState.skipMode);
+    
+    if (gameState.skipMode) {
+        // Complete current line if typing
+        if (isTyping) {
+            if (typingTimer) clearTimeout(typingTimer);
+            messageBox.textContent = fullMessage;
+            isTyping = false;
+            finishLine();
+        }
+        // Start auto-skipping
+        skipNext();
+    } else {
+        // Cancel skip mode
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
+    }
+}
+
+/**
+ * Recursively advances dialogue in skip mode
+ */
+function skipNext() {
+    if (!gameState.skipMode) return;
+    
+    if (currentLine < script.length) {
+        doNext();
+        skipTimer = setTimeout(skipNext, 100);
+    } else {
+        // No more dialogue - exit skip mode
+        gameState.skipMode = false;
+        skipTimer = null;
+    }
+}
+
+/**
+ * Replays the current voice audio
+ */
+function replayVoice() {
+    if (currentVoiceUrl && !gameState.isMuted) {
+        playVoice(currentVoiceUrl);
+    }
+}
+
+/**
+ * Toggles global mute state
+ */
+function toggleMute() {
+    gameState.isMuted = !gameState.isMuted;
+    [currentBgm, currentVoice, ...sndAudios].forEach(audio => {
+        if (audio) audio.muted = gameState.isMuted;
+    });
+}
+
+/**
+ * Displays the dialogue history panel
+ */
+function showHistory() {
+    let panel = document.getElementById('history-panel');
+    
+    if (!panel) {
+        // Create history panel if it doesn't exist
+        panel = document.createElement('div');
+        panel.id = 'history-panel';
+        panel.style.cssText = `
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            max-width: 800px;
+            height: 70%;
+            max-height: 600px;
+            background: rgba(15, 15, 25, 0.95);
+            backdrop-filter: blur(10px);
+            color: white;
+            z-index: 1000;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+        `;
+        
+        // Header with title and close button
+        const header = document.createElement('div');
+        header.style.cssText = `
+            padding: 20px 30px;
+            background: rgba(255,255,255,0.05);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        `;
+        
+        const title = document.createElement('h2');
+        title.textContent = 'Dialogue History';
+        title.style.cssText = `
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #ffaa00;
+        `;
+        
+        const closeBtn = document.createElement('button');
+        closeBtn.id = 'history-close';
+        closeBtn.innerHTML = `
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        `;
+        closeBtn.style.cssText = `
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: rgba(255,255,255,0.8);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        `;
+        closeBtn.onmouseenter = () => {
+            closeBtn.style.background = 'rgba(255,255,255,0.2)';
+            closeBtn.style.color = 'white';
+        };
+        closeBtn.onmouseleave = () => {
+            closeBtn.style.background = 'rgba(255,255,255,0.1)';
+            closeBtn.style.color = 'rgba(255,255,255,0.8)';
+        };
+        closeBtn.onclick = () => {
+            panel.style.display = 'none';
+        };
+        
+        header.appendChild(title);
+        header.appendChild(closeBtn);
+        panel.appendChild(header);
+        
+        // Content area
+        const content = document.createElement('div');
+        content.id = 'history-content';
+        content.style.cssText = `
+            padding: 20px 30px;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.3) transparent;
+        `;
+        panel.appendChild(content);
+        
+        document.body.appendChild(panel);
+    }
+    
+    // Clear and repopulate history
+    const content = document.getElementById('history-content');
+    content.innerHTML = '';
+    
+    if (gameState.history.length === 0) {
+        // Show empty state message
+        const emptyMsg = document.createElement('div');
+        emptyMsg.style.cssText = `
+            text-align: center;
+            padding: 40px;
+            color: rgba(255,255,255,0.5);
+            font-size: 1.1rem;
+        `;
+        emptyMsg.textContent = 'No dialogue history';
+        content.appendChild(emptyMsg);
+    } else {
+        // Display history entries
+        gameState.history.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.style.cssText = `
+                background: rgba(255,255,255,0.05);
+                padding: 16px 20px;
+                border-radius: 12px;
+                border-left: 3px solid ${index === gameState.history.length - 1 ? '#ffaa00' : 'rgba(255,255,255,0.2)'};
+                transition: all 0.2s ease;
+            `;
+            div.onmouseenter = () => {
+                div.style.background = 'rgba(255,255,255,0.08)';
+            };
+            div.onmouseleave = () => {
+                div.style.background = 'rgba(255,255,255,0.05)';
+            };
+            
+            const nameTag = document.createElement('div');
+            nameTag.style.cssText = `
+                font-size: 0.9rem;
+                color: #ffaa00;
+                font-weight: 600;
+                margin-bottom: 8px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            `;
+            nameTag.textContent = item.name;
+            
+            const textDiv = document.createElement('div');
+            textDiv.style.cssText = `
+                font-size: 1rem;
+                line-height: 1.6;
+                color: rgba(255,255,255,0.9);
+                white-space: pre-wrap;
+                word-wrap: break-word;
+            `;
+            textDiv.textContent = item.text;
+            
+            div.appendChild(nameTag);
+            div.appendChild(textDiv);
+            content.appendChild(div);
+        });
+    }
+    
+    // Scroll to bottom
+    content.scrollTop = content.scrollHeight;
+    
+    panel.style.display = 'flex';
+}
+
+/**
+ * Opens settings panel (placeholder)
+ */
+function openSettings() {
+    // TODO: Implement settings panel
+    console.log('Settings not yet implemented');
+}
+
+/**
+ * Saves current game state to localStorage
+ */
+function saveGame() {
+    const saveData = {
+        currentLine: currentLine,
+        history: gameState.history
+    };
+    localStorage.setItem('valita_save', JSON.stringify(saveData));
+    console.log('Game saved');
+}
+
+/**
+ * Loads game state from localStorage
+ */
+function loadGame() {
+    const save = localStorage.getItem('valita_save');
+    if (save) {
+        const data = JSON.parse(save);
+        currentLine = data.currentLine;
+        gameState.history = data.history;
+        
+        if (gameState.history.length > 0) {
+            const last = gameState.history[gameState.history.length - 1];
+            nameTag.textContent = last.name;
+            messageBox.textContent = last.text;
+            currentVoiceUrl = last.voice || '';
+        } else {
+            executeNext();
+        }
+        console.log('Game loaded');
+    }
+}
+
+/**
+ * Quits the game (placeholder)
+ */
+function quitGame() {
+    // TODO: Implement quit functionality
+    console.log('Quit not yet implemented');
+}
+
+// =============================================================================
+// BACKGROUND SYSTEM
+// =============================================================================
+
+/**
+ * Loads a background image to the primary layer
+ * @param {string} url - URL of the background image
+ */
+function loadBackground(url) {
+    const bImg = document.getElementById("background");
+    if (bImg) {
+        bImg.src = url;
+    } else {
+        console.error("Background element not found. Run createContent() first");
+    }
+}
+
+/**
+ * Loads a background image to the secondary layer (for transitions)
+ * @param {string} url - URL of the background image
+ */
+function loadNextBackground(url) {
+    const bImg = document.getElementById("background2");
+    if (bImg) {
+        bImg.src = url;
+    } else {
+        console.error("Background element not found. Run createContent() first");
+    }
+}
+
+/**
+ * Switches between the two background layers
+ * Creates a smooth transition effect by toggling the 'active' class
+ */
+function switchBackgroundImage() {
+    const fImg = document.getElementById("background");
+    const sImg = document.getElementById("background2");
+    
+    // Validate state
+    if (fImg.classList.contains("active") && sImg.classList.contains("active")) {
+        console.error("Background Image status error");
+        return;
+    }
+    
+    // Toggle active class
+    if (fImg.classList.contains("active")) {
+        fImg.classList.remove("active");
+        sImg.classList.add("active");
+    } else if (sImg.classList.contains("active")) {
+        sImg.classList.remove("active");
+        fImg.classList.add("active");
+    } else {
+        console.error("Background Image status error");
+    }
+}
+
+// =============================================================================
+// DIALOG BOX CONTROL
+// =============================================================================
+
+/**
+ * Shows the dialog box
+ */
+function showDialogBox() {
+    const dialogBox = document.querySelector('.dialog-box');
+    if (dialogBox) {
+        dialogBox.classList.remove("hidden");
+    } else {
+        console.error("Dialog box not found, run createContent() first");
+    }
+}
+
+/**
+ * Hides the dialog box
+ */
+function hideDialogBox() {
+    const dialogBox = document.querySelector('.dialog-box');
+    if (dialogBox) {
+        dialogBox.classList.add("hidden");
+    }
+}
+
+/**
+ * Toggles control bar visibility
+ */
+function toggleControlBar() {
+    const ctrlbar = document.getElementsByClassName('control-bar')[0];
+    if (ctrlbar.classList.contains('hidden')) {
+        ctrlbar.classList.remove('hidden');
+    } else {
+        ctrlbar.classList.add('hidden');
+    }
+}
+
+// =============================================================================
+// CHARACTER SYSTEM
+// =============================================================================
+
+/**
+ * Registers a character with their available states/expressions
+ * @param {string} name - Character name identifier
+ * @param {Object} option - Configuration object with status array
+ * @param {Array} option.status - Array of state objects { name, url }
+ */
+function setCharacter(name, option) {
+    if (!option || !Array.isArray(option.status)) {
+        console.error('setCharacter: option.status must be an array');
+        return;
+    }
+    
+    if (!characterData[name]) {
+        characterData[name] = {};
+    }
+    
+    // Register each state
+    option.status.forEach(function(item) {
+        if (item.name && item.url) {
+            characterData[name][item.name] = item.url;
+        } else {
+            console.warn('setCharacter: status item must contain name and url', item);
+        }
+    });
+    
+    console.log(`Character "${name}" registered with states:`, Object.keys(characterData[name]));
+}
+
+/**
+ * Displays a character at a specified position with a specific expression
+ * @param {string} name - Character name identifier
+ * @param {Object} option - Display configuration
+ * @param {string} option.status - State/expression name to display
+ * @param {string} option.position - Position: 'left', 'center', or 'right'
+ */
+function showCharacter(name, option) {
+    // Validate character is registered
+    if (!characterData[name]) {
+        console.error(`showCharacter: Character "${name}" not registered, call setCharacter first`);
+        return;
+    }
+    
+    const statusName = option.status;
+    const position = option.position || 'center';
+    const imgUrl = characterData[name][statusName];
+    
+    if (!imgUrl) {
+        console.error(`showCharacter: Character "${name}" has no state "${statusName}"`);
+        return;
+    }
+    
+    const charactersDiv = document.querySelector('.characters');
+    if (!charactersDiv) {
+        console.error('showCharacter: Character container .characters not found');
+        return;
+    }
+    
+    const charId = 'char-' + name.replace(/\s+/g, '_');
+    let charWrapper = document.getElementById(charId);
+    
+    if (!charWrapper) {
+        // Create wrapper element for positioning
+        charWrapper = document.createElement('div');
+        charWrapper.id = charId;
+        charWrapper.classList.add('character');
+        charactersDiv.appendChild(charWrapper);
+        
+        // Create image element for animation
+        const charImg = document.createElement('img');
+        charImg.classList.add('character-img');
+        charWrapper.appendChild(charImg);
+    }
+    
+    const charImg = charWrapper.querySelector('.character-img');
+    charImg.src = imgUrl;
+    charImg.alt = name + ' - ' + statusName;
+    
+    // Set positioning
+    if (position === 'left') {
+        charWrapper.style.left = '10%';
+        charWrapper.style.right = 'auto';
+        charWrapper.style.transform = 'none';
+        charWrapper.dataset.initialPosition = 'left';
+        charWrapper.dataset.initialLeft = '10%';
+    } else if (position === 'center') {
+        charWrapper.style.left = '50%';
+        charWrapper.style.transform = 'translateX(-50%)';
+        charWrapper.style.right = 'auto';
+        charWrapper.dataset.initialPosition = 'center';
+        charWrapper.dataset.initialLeft = '50%';
+    } else if (position === 'right') {
+        charWrapper.style.right = '10%';
+        charWrapper.style.left = 'auto';
+        charWrapper.style.transform = 'none';
+        charWrapper.dataset.initialPosition = 'right';
+        charWrapper.dataset.initialRight = '10%';
+    }
+    
+    charWrapper.style.opacity = '1';
+}
+
+/**
+ * Hides a character
+ * @param {string} name - Character name identifier
+ */
+function hideCharacter(name) {
+    const charId = 'char-' + name.replace(/\s+/g, '_');
+    const charWrapper = document.getElementById(charId);
+    if (charWrapper) {
+        charWrapper.style.opacity = '0';
+    }
+}
+
+/**
+ * Resets character to its initial position
+ * @param {HTMLElement} charWrapper - Character wrapper element
+ */
+function resetCharacterPosition(charWrapper) {
+    const initialPos = charWrapper.dataset.initialPosition;
+    
+    if (initialPos === 'left') {
+        charWrapper.style.left = charWrapper.dataset.initialLeft || '10%';
+        charWrapper.style.right = 'auto';
+        charWrapper.style.transform = 'none';
+    } else if (initialPos === 'right') {
+        charWrapper.style.right = charWrapper.dataset.initialRight || '10%';
+        charWrapper.style.left = 'auto';
+        charWrapper.style.transform = 'none';
+    } else {
+        charWrapper.style.left = charWrapper.dataset.initialLeft || '50%';
+        charWrapper.style.transform = 'translateX(-50%)';
+        charWrapper.style.right = 'auto';
+    }
+}
+
+/**
+ * Plays a character animation
+ * @param {string} name - Character name identifier
+ * @param {string} animation - Animation name
+ * @param {Object} options - Animation options
+ * @param {string} options.duration - Animation duration
+ * @param {Function} options.onComplete - Callback when animation completes
+ */
+function animateCharacter(name, animation, options = {}) {
+    const charId = 'char-' + name.replace(/\s+/g, '_');
+    const charWrapper = document.getElementById(charId);
+    
+    if (!charWrapper) {
+        console.error(`animateCharacter: Character "${name}" not found`);
+        return;
+    }
+    
+    const charImg = charWrapper.querySelector('.character-img');
+    if (!charImg) {
+        console.error('animateCharacter: Character image not found');
+        return;
+    }
+    
+    // Remove existing animation classes
+    charImg.classList.remove(
+        'character-nod', 'character-shake',
+        'character-leave-left', 'character-leave-right',
+        'character-walk-left', 'character-walk-right'
+    );
+    
+    // Force reflow to reset animation
+    void charImg.offsetWidth;
+    
+    let animClass = '';
+    let isLeaveAnimation = false;
+    
+    // Map animation names to CSS classes
+    switch (animation) {
+        case 'nod':
+            animClass = 'character-nod';
+            break;
+        case 'shake':
+            animClass = 'character-shake';
+            break;
+        case 'leaveLeft':
+            animClass = 'character-leave-left';
+            isLeaveAnimation = true;
+            break;
+        case 'leaveRight':
+            animClass = 'character-leave-right';
+            isLeaveAnimation = true;
+            break;
+        case 'walkLeft':
+            animClass = 'character-walk-left';
+            break;
+        case 'walkRight':
+            animClass = 'character-walk-right';
+            break;
+        default:
+            if (animation) {
+                animClass = animation;
+                if (animation.includes('leave')) isLeaveAnimation = true;
+            } else {
+                console.error('animateCharacter: Animation name not specified');
+                return;
+            }
+    }
+    
+    // Apply animation
+    charImg.classList.add('character-animate', animClass);
+    
+    if (options.duration) {
+        charImg.style.animationDuration = options.duration;
+    }
+    
+    /**
+     * Animation end handler
+     */
+    function onAnimationEnd() {
+        charImg.classList.remove('character-animate', animClass);
+        charImg.style.animationDuration = '';
+        
+        if (isLeaveAnimation) {
+            charWrapper.style.opacity = '0';
+            resetCharacterPosition(charWrapper);
+        }
+        
+        if (options.onComplete && typeof options.onComplete === 'function') {
+            options.onComplete();
+        }
+    }
+    
+    charImg.addEventListener('animationend', onAnimationEnd, { once: true });
+}
+
+// =============================================================================
+// AUDIO SYSTEM
+// =============================================================================
+
+/**
+ * Plays background music
+ * @param {string} url - URL of the BGM file
+ */
+function playBgm(url) {
+    stopBgm();
+    if (!url || gameState.isMuted) return;
+    
+    const audio = new Audio(url);
+    audio.loop = true;
+    audio.volume = gameState.bgmVolume;
+    audio.play().catch(e => console.warn('BGM playback failed', e));
+    currentBgm = audio;
+}
+
+/**
+ * Stops background music
+ */
+function stopBgm() {
+    if (currentBgm) {
+        currentBgm.pause();
+        currentBgm.currentTime = 0;
+        currentBgm = null;
+    }
+}
+
+/**
+ * Plays voice audio
+ * @param {string} url - URL of the voice file
+ */
+function playVoice(url) {
+    stopVoice();
+    if (!url || gameState.isMuted) return;
+    
+    const audio = new Audio(url);
+    audio.loop = false;
+    audio.volume = gameState.voiceVolume;
+    audio.play().catch(e => console.warn('Voice playback failed', e));
+    currentVoice = audio;
+    
+    // Clean up when audio ends
+    audio.addEventListener('ended', function() {
+        if (currentVoice === audio) currentVoice = null;
+    });
+}
+
+/**
+ * Stops voice audio
+ */
+function stopVoice() {
+    if (currentVoice) {
+        currentVoice.pause();
+        currentVoice.currentTime = 0;
+        currentVoice = null;
+    }
+}
+
+/**
+ * Plays a sound effect
+ * @param {string} url - URL of the sound effect file
+ */
+function playSnd(url) {
+    if (!url || gameState.isMuted) return;
+    
+    const audio = new Audio(url);
+    audio.volume = gameState.sndVolume;
+    sndAudios.push(audio);
+    
+    audio.play().catch(e => {
+        console.warn('Sound effect playback failed', e);
+        const idx = sndAudios.indexOf(audio);
+        if (idx !== -1) sndAudios.splice(idx, 1);
+    });
+    
+    // Remove from array when audio ends
+    audio.addEventListener('ended', function() {
+        const idx = sndAudios.indexOf(audio);
+        if (idx !== -1) sndAudios.splice(idx, 1);
+    });
+}
+
+/**
+ * Stops all sound effects
+ */
+function stopSnd() {
+    sndAudios.forEach(audio => { 
+        audio.pause(); 
+        audio.currentTime = 0; 
+    });
+    sndAudios = [];
+}
+
+// =============================================================================
+// LOCALIZATION SYSTEM
+// =============================================================================
+
+/**
+ * Loads the appropriate language file based on browser settings
+ */
+function loadLanguage() {
+    const userLang = navigator.language || 'zh-CN';
+    loadLanguageViaScript(userLang);
+}
+
+/**
+ * Attempts to load a language file with fallback support
+ * @param {string} langCode - Language code (e.g., 'en-US', 'zh-CN')
+ */
+function loadLanguageViaScript(langCode) {
+    tryLoadScript(langCode)
+        .catch(() => tryLoadScript(langCode.split('-')[0]))
+        .catch(() => tryLoadScript('zh-CN'))
+        .catch(() => {
+            console.warn('All language files failed to load, using default text');
+        });
+}
+
+/**
+ * Attempts to load a specific language script
+ * @param {string} langCode - Language code to load
+ * @returns {Promise} Resolves if loaded successfully, rejects otherwise
+ */
+function tryLoadScript(langCode) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = `engine/languages/${langCode}.js`;
+        
+        // Callback for language loaded event
+        window.__onLanguageLoaded = function(loadedLang, data) {
+            if (loadedLang === langCode) {
+                updateButtonTexts(data.ctrlButtons);
+                resolve();
+            } else {
+                console.warn(`Loaded language ${loadedLang} does not match requested ${langCode}`);
+            }
+            delete window.__onLanguageLoaded;
+        };
+        
+        script.onload = () => {
+            setTimeout(() => {
+                if (window.__onLanguageLoaded) {
+                    console.warn(`Script ${script.src} did not trigger callback`);
+                    delete window.__onLanguageLoaded;
+                    reject(new Error('Script did not invoke callback'));
+                }
+            }, 100);
+        };
+        
+        script.onerror = () => {
+            delete window.__onLanguageLoaded;
+            reject(new Error(`Script loading failed: ${script.src}`));
+        };
+        
+        document.head.appendChild(script);
+    });
+}
+
+/**
+ * Updates control button text with localized strings
+ * @param {Array} buttonsData - Array of button data objects { id, text }
+ */
+function updateButtonTexts(buttonsData) {
+    const textMap = {};
+    buttonsData.forEach(item => textMap[item.id] = item.text);
+    
+    document.querySelectorAll('.control-btn').forEach(button => {
+        const id = button.getAttribute('data-id');
+        const textSpan = button.querySelector('.btn-text');
+        if (id && textMap[id] && textSpan) {
+            textSpan.textContent = textMap[id];
+        }
+    });
+}
+
+// =============================================================================
+// VISUAL EFFECTS ENGINE
+// =============================================================================
+
+/**
+ * Visual effects engine for rendering canvas-based effects
+ * Supports glitch, distortion, and old TV effects
+ */
+const EffectEngine = {
+    canvas: null,
+    ctx: null,
+    animationId: null,
+    currentEffect: null,
+    options: {},
+    
+    /**
+     * Initializes the effect engine
+     * @param {HTMLCanvasElement} canvas - Canvas element to render effects on
+     */
+    init: function(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+    },
+    
+    /**
+     * Starts playing a visual effect
+     * @param {string} effectName - Name of the effect to play
+     * @param {Object} options - Effect-specific options
+     */
+    start: function(effectName, options) {
+        this.stop();
+        this.currentEffect = this.getEffect(effectName);
+        this.options = options || {};
+        if (this.currentEffect) {
+            this.animate();
+        }
+    },
+    
+    /**
+     * Stops the current effect and clears the canvas
+     */
+    stop: function() {
+        if (this.animationId) {
+            cancelAnimationFrame(this.animationId);
+            this.animationId = null;
+        }
+        if (this.ctx) {
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        }
+        this.currentEffect = null;
+    },
+    
+    /**
+     * Animation loop for rendering effects
+     */
+    animate: function() {
+        if (!this.currentEffect) return;
+        const loop = (time) => {
+            this.currentEffect(this.ctx, this.canvas.width, this.canvas.height, time, this.options);
+            this.animationId = requestAnimationFrame(loop);
+        };
+        loop(performance.now());
+    },
+    
+    /**
+     * Retrieves an effect function by name
+     * @param {string} name - Effect name
+     * @returns {Function} Effect rendering function
+     */
+    getEffect: function(name) {
+        const effects = {
+            'glitch': glitchEffect,
+            'distortion': distortionEffect,
+            'oldTV': oldTVEffect
+        };
+        return effects[name];
+    }
+};
+
+/**
+ * Glitch effect - simulates digital corruption
+ * @param {CanvasRenderingContext2D} ctx - Canvas context
+ * @param {number} w - Canvas width
+ * @param {number} h - Canvas height
+ * @param {number} time - Current time for animation
+ * @param {Object} options - Effect options { intensity }
+ */
+function glitchEffect(ctx, w, h, time, options) {
+    const intensity = options.intensity || 0.5;
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw random horizontal strips
+    const stripCount = Math.floor(10 + 20 * intensity);
+    for (let i = 0; i < stripCount; i++) {
+        const y = Math.random() * h;
+        const height = Math.random() * 30 + 5;
+        const r = Math.floor(Math.random() * 255);
+        const g = Math.floor(Math.random() * 255);
+        const b = Math.floor(Math.random() * 255);
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.2)`;
+        ctx.fillRect(0, y, w, height);
+    }
+    
+    // Draw color-separated blocks
+    const blockCount = Math.floor(5 + 10 * intensity);
+    for (let i = 0; i < blockCount; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const width = Math.random() * 100 + 20;
+        const height = Math.random() * 60 + 10;
+        const offsetX = (Math.random() - 0.5) * 20 * intensity;
+        const offsetY = (Math.random() - 0.5) * 20 * intensity;
+        
+        ctx.fillStyle = 'rgba(255, 0, 0, 0.15)';
+        ctx.fillRect(x + offsetX, y + offsetY, width, height);
+        ctx.fillStyle = 'rgba(0, 0, 255, 0.15)';
+        ctx.fillRect(x - offsetX, y - offsetY, width, height);
+        ctx.fillStyle = 'rgba(0, 255, 0, 0.15)';
+        ctx.fillRect(x, y, width, height);
+    }
+    
+    // Add random white pixels at high intensity
+    if (intensity > 0.3) {
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+            if (Math.random() < 0.01 * intensity) {
+                data[i] = 255;
+                data[i+1] = 255;
+                data[i+2] = 255;
+            }
+        }
+        ctx.putImageData(imageData, 0, 0);
+    }
+}
+
+/**
+ * Distortion effect - creates wave-like distortions
+ * @param {CanvasRenderingContext2D} ctx - Canvas context
+ * @param {number} w - Canvas width
+ * @param {number} h - Canvas height
+ * @param {number} time - Current time for animation
+ * @param {Object} options - Effect options { strength }
+ */
+function distortionEffect(ctx, w, h, time, options) {
+    const strength = options.strength || 0.5;
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw horizontal wave lines
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.1 * strength})`;
+    ctx.lineWidth = 2;
+    const step = 40;
+    const freq = 0.02;
+    const amp = 20 * strength;
+    
+    for (let y = 0; y < h; y += step) {
+        ctx.beginPath();
+        for (let x = 0; x < w; x += 5) {
+            const offsetY = Math.sin(x * freq + time * 0.005) * amp;
+            if (x === 0) ctx.moveTo(x, y + offsetY);
+            else ctx.lineTo(x, y + offsetY);
+        }
+        ctx.stroke();
+    }
+    
+    // Draw vertical wave lines
+    for (let x = 0; x < w; x += step) {
+        ctx.beginPath();
+        for (let y = 0; y < h; y += 5) {
+            const offsetX = Math.sin(y * freq + time * 0.005) * amp;
+            if (y === 0) ctx.moveTo(x + offsetX, y);
+            else ctx.lineTo(x + offsetX, y);
+        }
+        ctx.stroke();
+    }
+    
+    // Draw floating circles
+    ctx.fillStyle = `rgba(100, 200, 255, 0.05)`;
+    for (let i = 0; i < 10; i++) {
+        const x = (Math.sin(time * 0.001 + i) * 0.5 + 0.5) * w;
+        const y = (Math.cos(time * 0.001 + i) * 0.5 + 0.5) * h;
+        ctx.beginPath();
+        ctx.arc(x, y, 50 * strength, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+/**
+ * Old TV effect - simulates retro television with scanlines and noise
+ * @param {CanvasRenderingContext2D} ctx - Canvas context
+ * @param {number} w - Canvas width
+ * @param {number} h - Canvas height
+ * @param {number} time - Current time for animation
+ * @param {Object} options - Effect options { noise, scanline }
+ */
+function oldTVEffect(ctx, w, h, time, options) {
+    const noiseIntensity = options.noise || 0.3;
+    const scanlineIntensity = options.scanline || 0.5;
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw scanlines
+    if (scanlineIntensity > 0) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.1 * scanlineIntensity})`;
+        for (let y = 0; y < h; y += 4) {
+            ctx.fillRect(0, y, w, 2);
+        }
+    }
+    
+    // Add noise
+    if (noiseIntensity > 0) {
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const data = imageData.data;
+        for (let i = 0; i < data.length; i += 4) {
+            if (Math.random() < 0.05 * noiseIntensity) {
+                const gray = Math.random() * 255;
+                data[i] = gray;
+                data[i+1] = gray;
+                data[i+2] = gray;
+            }
+        }
+        ctx.putImageData(imageData, 0, 0);
+    }
+    
+    // Add flicker
+    const flicker = Math.random() * 0.2;
+    ctx.fillStyle = `rgba(0, 0, 0, ${flicker})`;
+    ctx.fillRect(0, 0, w, h);
+    
+    // Random screen offset
+    if (Math.random() < 0.1) {
+        const offsetX = (Math.random() - 0.5) * 10;
+        const offsetY = (Math.random() - 0.5) * 5;
+        ctx.fillStyle = `rgba(0, 0, 0, 0.1)`;
+        ctx.fillRect(offsetX, offsetY, w, h);
+    }
+}
+
+// =============================================================================
+// TITLE SCREEN SYSTEM
+// =============================================================================
+
+/**
+ * Displays the title screen with menu options
+ * @param {Object} option - Title screen configuration
+ * @param {string|Object} option.background - Background image URL or configuration object
+ * @param {Array} option.menu - Array of menu button objects { name, function, position? }
+ * @param {Object} option.menuPos - Optional menu container position { x, y }
+ */
+function showTitle(option) {
+    // Remove existing title screen
+    if (titleScreen) {
+        titleScreen.remove();
+        titleScreen = null;
+    }
+    
+    // Hide game interface
+    const dialogWrapper = document.querySelector('.dialog-wrapper');
+    const controlBar = document.querySelector('.control-bar');
+    if (dialogWrapper) dialogWrapper.style.display = 'none';
+    if (controlBar) controlBar.style.display = 'none';
+    
+    // Create title screen container
+    titleScreen = document.createElement('div');
+    titleScreen.className = 'title-screen';
+    
+    // Set background
+    if (option.background) {
+        if (typeof option.background === 'string') {
+            titleScreen.style.backgroundImage = `url('${option.background}')`;
+            titleScreen.style.backgroundSize = 'cover';
+            titleScreen.style.backgroundPosition = 'center';
+        } else if (typeof option.background === 'object') {
+            const bg = option.background;
+            if (bg.url) titleScreen.style.backgroundImage = `url('${bg.url}')`;
+            if (bg.size) titleScreen.style.backgroundSize = bg.size;
+            if (bg.position) titleScreen.style.backgroundPosition = bg.position;
+            if (bg.repeat) titleScreen.style.backgroundRepeat = bg.repeat;
+        }
+    }
+    
+    // Create menu container
+    const menuDiv = document.createElement('div');
+    menuDiv.className = 'title-menu';
+    
+    // Check if any button has absolute positioning
+    const hasPosition = option.menu && option.menu.some(item => item.position);
+    if (hasPosition) {
+        menuDiv.classList.add('absolute-mode');
+    }
+    
+    // Set menu container position
+    if (option.menuPos) {
+        menuDiv.style.position = 'absolute';
+        if (option.menuPos.x !== undefined) menuDiv.style.left = option.menuPos.x;
+        if (option.menuPos.y !== undefined) menuDiv.style.top = option.menuPos.y;
+        if (!hasPosition) {
+            menuDiv.style.transform = 'translate(-50%, -50%)';
+        }
+    } else {
+        // Default centered position
+        menuDiv.style.position = 'absolute';
+        menuDiv.style.left = '50%';
+        menuDiv.style.top = '50%';
+        menuDiv.style.transform = 'translate(-50%, -50%)';
+    }
+    
+    // Add menu buttons
+    if (option.menu && Array.isArray(option.menu)) {
+        option.menu.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'title-menu-item';
+            btn.textContent = item.name;
+            
+            if (item.function && typeof item.function === 'function') {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    item.function();
+                });
+            }
+            
+            // Set absolute position if provided
+            if (hasPosition && item.position) {
+                if (item.position.x !== undefined) btn.style.left = item.position.x;
+                if (item.position.y !== undefined) btn.style.top = item.position.y;
+            }
+            
+            menuDiv.appendChild(btn);
+        });
+    }
+    
+    titleScreen.appendChild(menuDiv);
+    document.body.appendChild(titleScreen);
+}
+
+/**
+ * Starts the game - resets all state and begins script execution
+ */
+function startGame() {
+    // Remove title screen
+    if (titleScreen) {
+        titleScreen.remove();
+        titleScreen = null;
+    }
+    
+    // Show game interface
+    const dialogWrapper = document.querySelector('.dialog-wrapper');
+    const controlBar = document.querySelector('.control-bar');
+    if (dialogWrapper) {
+        dialogWrapper.style.display = '';
+        showDialogBox();
+    }
+    if (controlBar) {
+        controlBar.style.display = '';
+        controlBar.classList.remove('hidden');
+    }
+    
+    // Stop all audio
+    stopBgm();
+    stopSnd();
+    stopVoice();
+    
+    // Stop typewriter effect
+    if (typingTimer) {
+        clearTimeout(typingTimer);
+        typingTimer = null;
+    }
+    isTyping = false;
+    fullMessage = "";
+    currentVoiceUrl = "";
+    
+    // Stop visual effects
+    EffectEngine.stop();
+    
+    // Clear dialog content
+    if (nameTag) nameTag.textContent = "";
+    if (messageBox) messageBox.textContent = "";
+    if (nextIndicator) {
+        nextIndicator.style.opacity = '0';
+        nextIndicator.textContent = '▼';
+    }
+    
+    // Hide all characters
+    document.querySelectorAll('.character').forEach(char => {
+        char.style.opacity = '0';
+    });
+    
+    // Reset game state
+    currentInstruction = 0;
+    waitingForClick = false;
+    gameState.history = [];
+    gameState.historyIndex = -1;
+    gameState.skipMode = false;
+    if (skipTimer) {
+        clearTimeout(skipTimer);
+        skipTimer = null;
+    }
+    
+    // Start script execution
+    executeNext();
+}

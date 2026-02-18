@@ -1,0 +1,590 @@
+/**
+ * Valita Gal-game Engine - Script Generator
+ * Version 0.0.1 alpha
+ * 
+ * A fluent API for building visual novel scripts using function chaining.
+ * This module provides a set of global functions that generate script instructions
+ * which can be executed by the main engine.
+ * 
+ * Usage Example:
+ *   reset();
+ *   bg('background.jpg');
+ *   regCharacter('Alice', [{ name: 'normal', url: 'alice_normal.png' }]);
+ *   showChar('Alice', { status: 'normal', position: 'center' });
+ *   say('Alice', 'Hello, world!');
+ *   const script = build();
+ *   window.script = script;
+ *   executeNext();
+ * 
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * 
+ * @author 林晚晚ss
+ * @license Apache-2.0
+ */
+
+// =============================================================================
+// INTERNAL STATE
+// =============================================================================
+
+/**
+ * Internal buffer for storing script instructions
+ * Each instruction is an object with a 'type' property and type-specific parameters
+ * @type {Array<Object>}
+ */
+let __scriptBuffer = [];
+
+// =============================================================================
+// CORE FUNCTIONS
+// =============================================================================
+
+/**
+ * Clears the script buffer
+ * Call this before starting a new script build
+ */
+function reset() {
+    __scriptBuffer = [];
+}
+
+/**
+ * Adds an instruction to the script buffer
+ * @param {Object} cmd - Instruction object to add
+ * @private
+ */
+function __add(cmd) {
+    if (cmd) __scriptBuffer.push(cmd);
+}
+
+/**
+ * Builds and returns the final script array
+ * This also clears the internal buffer for the next build
+ * @returns {Array<Object>} Complete script array ready for execution
+ */
+function build() {
+    const result = __scriptBuffer.slice(); // Create a copy
+    reset();                               // Clear buffer for next use
+    return result;
+}
+
+// =============================================================================
+// CHARACTER REGISTRATION
+// =============================================================================
+
+/**
+ * Registers a character with their available states/expressions
+ * Characters must be registered before they can be displayed
+ * 
+ * @param {string} name - Unique identifier for the character
+ * @param {Object} options - Character configuration
+ * @param {Array<Object>} options.status - Array of state definitions
+ * @param {string} options.status[].name - State name (e.g., 'normal', 'happy', 'sad')
+ * @param {string} options.status[].url - URL to the image file for this state
+ * 
+ * @example
+ * regCharacter('Alice', {
+ *   status: [
+ *     { name: 'normal', url: 'alice_normal.png' },
+ *     { name: 'happy', url: 'alice_happy.png' },
+ *     { name: 'sad', url: 'alice_sad.png' }
+ *   ]
+ * });
+ */
+function regCharacter(name, options) {
+    __add({
+        type: 'setCharacter',
+        name: name,
+        options: options
+    });
+}
+
+// =============================================================================
+// DIALOGUE SYSTEM
+// =============================================================================
+
+/**
+ * Adds a dialogue line to the script
+ * This displays character name and text with typewriter effect
+ * 
+ * @param {string} name - Character name to display
+ * @param {string} text - Dialogue text to display
+ * @param {string} [voice] - Optional URL to voice audio file
+ * 
+ * @example
+ * say('Alice', 'Hello, nice to meet you!', 'voice/line001.mp3');
+ */
+function say(name, text, voice) {
+    __add({
+        type: 'say',
+        name: name,
+        text: text,
+        voice: voice || ''
+    });
+}
+
+// =============================================================================
+// CHARACTER EXPRESSION CONTROL
+// =============================================================================
+
+/**
+ * Changes a character's expression while keeping them visible
+ * 
+ * @param {string} name - Character identifier (must be registered)
+ * @param {string} face - Expression/state name to display
+ * @param {string} [position] - Optional position: 'left', 'center', or 'right'
+ * 
+ * @example
+ * setCharFace('Alice', 'happy', 'center');
+ */
+function setCharFace(name, face, position) {
+    __add({
+        type: 'charFace',
+        name: name,
+        face: face,
+        position: position || 'center'
+    });
+}
+
+// =============================================================================
+// CHARACTER ANIMATIONS
+// =============================================================================
+
+/**
+ * Makes a character nod (up and down motion)
+ * 
+ * @param {string} name - Character identifier
+ * @param {number} [times=1] - Number of times to nod
+ * 
+ * @example
+ * nod('Alice', 2);
+ */
+function nod(name, times) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: 'nod',
+        times: times || 1
+    });
+}
+
+/**
+ * Makes a character shake (side to side motion)
+ * 
+ * @param {string} name - Character identifier
+ * @param {number} [times=1] - Number of times to shake
+ * 
+ * @example
+ * shake('Alice', 3);
+ */
+function shake(name, times) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: 'shake',
+        times: times || 1
+    });
+}
+
+/**
+ * Makes a character walk to the left
+ * 
+ * @param {string} name - Character identifier
+ * @param {number} [steps=1] - Number of steps to take
+ * 
+ * @example
+ * walkLeft('Alice', 2);
+ */
+function walkLeft(name, steps) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: 'walkLeft',
+        times: steps || 1
+    });
+}
+
+/**
+ * Makes a character walk to the right
+ * 
+ * @param {string} name - Character identifier
+ * @param {number} [steps=1] - Number of steps to take
+ * 
+ * @example
+ * walkRight('Alice', 2);
+ */
+function walkRight(name, steps) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: 'walkRight',
+        times: steps || 1
+    });
+}
+
+/**
+ * Makes a character leave by walking off-screen to the left
+ * 
+ * @param {string} name - Character identifier
+ * 
+ * @example
+ * leaveLeft('Alice');
+ */
+function leaveLeft(name) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: 'leaveLeft'
+    });
+}
+
+/**
+ * Makes a character leave by walking off-screen to the right
+ * 
+ * @param {string} name - Character identifier
+ * 
+ * @example
+ * leaveRight('Alice');
+ */
+function leaveRight(name) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: 'leaveRight'
+    });
+}
+
+/**
+ * Plays a custom animation on a character
+ * 
+ * @param {string} name - Character identifier
+ * @param {string} animation - Animation name (must be defined in CSS)
+ * @param {Object} [options={}] - Animation options
+ * @param {string} [options.duration] - Animation duration (e.g., '0.5s')
+ * 
+ * @example
+ * animate('Alice', 'customBounce', { duration: '1s' });
+ */
+function animate(name, animation, options) {
+    __add({
+        type: 'anim',
+        name: name,
+        anim: animation,
+        options: options || {}
+    });
+}
+
+// =============================================================================
+// BACKGROUND SYSTEM
+// =============================================================================
+
+/**
+ * Sets the background image for the scene
+ * This loads the image into the primary background layer
+ * 
+ * @param {string} url - URL of the background image
+ * 
+ * @example
+ * bg('scenes/classroom.jpg');
+ */
+function bg(url) {
+    __add({
+        type: 'bg',
+        url: url
+    });
+}
+
+/**
+ * Loads a background image into the secondary layer
+ * Used for creating smooth transitions between backgrounds
+ * 
+ * @param {string} url - URL of the background image
+ * 
+ * @example
+ * bgNext('scenes/corridor.jpg');
+ * bgSwitch(); // Then switch to show the new background
+ */
+function bgNext(url) {
+    __add({
+        type: 'bgNext',
+        url: url
+    });
+}
+
+/**
+ * Switches between the two background layers
+ * Creates a smooth transition effect by toggling visibility
+ * 
+ * @example
+ * bgNext('scenes/corridor.jpg');
+ * bgSwitch();
+ */
+function bgSwitch() {
+    __add({
+        type: 'bgSwitch'
+    });
+}
+
+// =============================================================================
+// CHARACTER DISPLAY CONTROL
+// =============================================================================
+
+/**
+ * Shows a character at a specified position with a specific expression
+ * 
+ * @param {string} name - Character identifier (must be registered)
+ * @param {Object} option - Display configuration
+ * @param {string} option.status - Expression/state name to display
+ * @param {string} [option.position] - Position: 'left', 'center', or 'right' (default: 'center')
+ * 
+ * @example
+ * showChar('Alice', { status: 'normal', position: 'center' });
+ */
+function showChar(name, option) {
+    __add({
+        type: 'showCharacter',
+        name: name,
+        option: option
+    });
+}
+
+/**
+ * Hides a character from the screen
+ * 
+ * @param {string} name - Character identifier
+ * 
+ * @example
+ * hideChar('Alice');
+ */
+function hideChar(name) {
+    __add({
+        type: 'hideCharacter',
+        name: name
+    });
+}
+
+// =============================================================================
+// AUDIO SYSTEM - BACKGROUND MUSIC
+// =============================================================================
+
+/**
+ * Plays background music
+ * Background music loops continuously
+ * 
+ * @param {string} url - URL of the BGM file
+ * 
+ * @example
+ * bgm('music/theme.mp3');
+ */
+function bgm(url) {
+    __add({
+        type: 'bgm',
+        url: url
+    });
+}
+
+/**
+ * Stops the currently playing background music
+ * 
+ * @example
+ * haltBgm();
+ */
+function haltBgm() {
+    __add({ type: 'stopBgm' });
+}
+
+// =============================================================================
+// AUDIO SYSTEM - VOICE
+// =============================================================================
+
+/**
+ * Plays voice audio for a character
+ * Voice audio plays once and does not loop
+ * 
+ * @param {string} url - URL of the voice file
+ * 
+ * @example
+ * voice('voice/line001.mp3');
+ */
+function voice(url) {
+    __add({
+        type: 'voice',
+        url: url
+    });
+}
+
+/**
+ * Stops the currently playing voice audio
+ * 
+ * @example
+ * haltVoice();
+ */
+function haltVoice() {
+    __add({ type: 'stopVoice' });
+}
+
+// =============================================================================
+// AUDIO SYSTEM - SOUND EFFECTS
+// =============================================================================
+
+/**
+ * Plays a sound effect
+ * Sound effects play once and do not loop
+ * Multiple sound effects can play simultaneously
+ * 
+ * @param {string} url - URL of the sound effect file
+ * 
+ * @example
+ * snd('effects/door_open.mp3');
+ */
+function snd(url) {
+    __add({
+        type: 'snd',
+        url: url
+    });
+}
+
+/**
+ * Stops all currently playing sound effects
+ * 
+ * @example
+ * haltSnd();
+ */
+function haltSnd() {
+    __add({ type: 'stopSnd' });
+}
+
+// =============================================================================
+// VISUAL EFFECTS
+// =============================================================================
+
+/**
+ * Starts a visual effect on the canvas
+ * Available effects: 'glitch', 'distortion', 'oldTV'
+ * 
+ * @param {string} name - Effect name
+ * @param {Object} [options={}] - Effect-specific options
+ * @param {number} [options.intensity] - Intensity for glitch/distortion (0.0 - 1.0)
+ * @param {number} [options.strength] - Strength for distortion (0.0 - 1.0)
+ * @param {number} [options.noise] - Noise intensity for oldTV (0.0 - 1.0)
+ * @param {number} [options.scanline] - Scanline intensity for oldTV (0.0 - 1.0)
+ * 
+ * @example
+ * effect('glitch', { intensity: 0.8 });
+ * effect('oldTV', { noise: 0.5, scanline: 0.7 });
+ */
+function effect(name, options) {
+    __add({
+        type: 'effect',
+        effect: name,
+        options: options || {}
+    });
+}
+
+/**
+ * Stops the currently playing visual effect
+ * 
+ * @example
+ * stopEffect();
+ */
+function stopEffect() {
+    __add({ type: 'stopEffect' });
+}
+
+// =============================================================================
+// TITLE SCREEN
+// =============================================================================
+
+/**
+ * Displays the title screen with menu options
+ * 
+ * @param {Object} option - Title screen configuration
+ * @param {string|Object} option.background - Background image URL or configuration
+ * @param {Array<Object>} option.menu - Array of menu buttons
+ * @param {string} option.menu[].name - Button text
+ * @param {Function} option.menu[].function - Click handler function
+ * @param {Object} [option.menu[].position] - Absolute position { x, y }
+ * @param {Object} [option.menuPos] - Menu container position { x, y }
+ * 
+ * @example
+ * title({
+ *   background: 'images/title_bg.jpg',
+ *   menu: [
+ *     { name: 'New Game', function: () => startGame() },
+ *     { name: 'Load Game', function: () => loadGame() }
+ *   ]
+ * });
+ */
+function title(option) {
+    __add({
+        type: 'title',
+        option: option
+    });
+}
+
+// =============================================================================
+// TIMING CONTROL
+// =============================================================================
+
+/**
+ * Pauses script execution for a specified duration
+ * 
+ * @param {number} ms - Duration to wait in milliseconds
+ * 
+ * @example
+ * wait(1000); // Wait 1 second
+ */
+function wait(ms) {
+    __add({
+        type: 'wait',
+        duration: ms
+    });
+}
+
+// =============================================================================
+// SCRIPT FLOW CONTROL
+// =============================================================================
+
+/**
+ * Creates a label for jump targets
+ * Labels are invisible markers that can be jumped to
+ * 
+ * @param {string} name - Unique label name
+ * 
+ * @example
+ * label('choice_1');
+ * // ... script continues ...
+ * jump('choice_1'); // Jump back to label
+ */
+function label(name) {
+    __add({
+        type: 'label',
+        name: name
+    });
+}
+
+/**
+ * Jumps to a specified label in the script
+ * This allows for branching and looping
+ * 
+ * @param {string} label - Name of the label to jump to
+ * 
+ * @example
+ * label('loop_start');
+ * say('Alice', 'This will repeat!');
+ * wait(2000);
+ * jump('loop_start');
+ */
+function jump(label) {
+    __add({
+        type: 'jump',
+        label: label
+    });
+}

@@ -1,0 +1,629 @@
+/**
+ * Valita Gal-game Engine - Main Stylesheet
+ * Version 0.0.1 alpha
+ * 
+ * Comprehensive stylesheet for the visual novel engine.
+ * Includes styles for dialog boxes, characters, backgrounds, animations,
+ * title screens, and visual effects.
+ * 
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * 
+ * @author 林晚晚ss
+ * @license Apache-2.0
+ */
+
+/* =============================================================================
+   FONT DEFINITION
+   ============================================================================= */
+
+@font-face {
+    font-family: 'HarmonyOS Sans';
+    src: url('../font/HarmonyOS_Sans_Regular.ttf');
+}
+
+/* =============================================================================
+   GLOBAL STYLES
+   ============================================================================= */
+
+html, body {
+    font-family: 'HarmonyOS Sans', serif;
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    user-select: none;  /* Prevent text selection during gameplay */
+}
+
+/* =============================================================================
+   MAIN CONTENT CONTAINER
+   ============================================================================= */
+
+/**
+ * Main container for all game elements
+ * Provides full-screen layout with overflow handling
+ */
+.content-div {
+    width: 100%;
+    height: 100%;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+}
+
+/* =============================================================================
+   BACKGROUND SYSTEM
+   ============================================================================= */
+
+/**
+ * Background image layers with transition support
+ * Uses double buffering for smooth background transitions
+ */
+.background {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;  /* Allow clicks to pass through */
+    border: none;
+    outline: none;
+}
+
+/**
+ * Active background layer
+ * Only one background should have this class at a time
+ */
+.background.active {
+    opacity: 1;
+}
+
+/**
+ * Image styling for all image elements
+ */
+img {
+    border: 0;
+    outline: 0;
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+/* =============================================================================
+   DIALOG SYSTEM
+   ============================================================================= */
+
+/**
+ * Dialog wrapper - positions the dialog box and control bar
+ * Fixed position at bottom center of screen
+ */
+.dialog-wrapper {
+    position: absolute;
+    bottom: 40px;               /* Distance from bottom */
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;        /* Center children horizontally */
+    gap: 8px;                   /* Space between dialog and control bar */
+    pointer-events: auto;       /* Enable clicks */
+    z-index: 10;
+    height: 170px;
+    max-height: 170px;
+}
+
+/**
+ * Main dialog box container
+ * Features glassmorphism design with blur effect
+ */
+.dialog-box {
+    width: 100%;                /* Fill wrapper width */
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px); /* Frosted glass effect */
+    border-radius: 16px;
+    padding: 20px 30px;
+    color: white;
+    font-family: 'HarmonyOS Sans', sans-serif;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    border: 1px solid rgba(255,255,255,0.2);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/**
+ * Character name tag
+ * Displays the name of the current speaker
+ */
+.name-tag {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 6px 18px;
+    border-radius: 30px;
+    font-size: 1rem;
+    font-weight: bold;
+    border-left: 4px solid #ffaa00;  /* Accent color indicator */
+    color: #ffaa00;
+    margin-top: -5px;
+    flex-shrink: 0;  /* Prevent compression */
+    width: 10%;
+}
+
+/**
+ * Message text area
+ * Displays dialogue content with scroll support for long text
+ */
+.message {
+    font-size: 1.2rem;
+    line-height: 1.2;
+    margin: 8px 0 10px 0;
+    word-break: break-word;
+    overflow-y: auto;  /* Enable scrolling for long messages */
+    flex: 1;           /* Occupy remaining space */
+    min-height: 0;     /* Allow shrinking */
+    padding-right: 10px;
+}
+
+/**
+ * Custom scrollbar styling for message area
+ */
+.message::-webkit-scrollbar {
+    width: 6px;
+}
+
+.message::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.3);
+    border-radius: 3px;
+}
+
+/**
+ * Next indicator - shows when user can advance
+ * Animated bouncing arrow
+ */
+.next-indicator {
+    text-align: right;
+    font-size: 1.5rem;
+    color: rgba(255,255,255,0.7);
+    animation: bounce 1.2s infinite;
+    user-select: none;
+    flex-shrink: 0;   /* Prevent compression */
+    margin: 0;
+}
+
+/**
+ * Bounce animation for next indicator
+ */
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(5px); }
+}
+
+/**
+ * Hidden state utility class
+ */
+.hidden {
+    display: none;
+}
+
+/* =============================================================================
+   CHARACTER SYSTEM
+   ============================================================================= */
+
+/**
+ * Character container
+ * Holds all character elements at full screen
+ */
+.characters {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;  /* Allow clicks to pass through to dialog */
+    z-index: 5;
+}
+
+/**
+ * Character wrapper element
+ * Handles positioning and opacity transitions
+ * Uses flexbox for proper image alignment
+ */
+.character {
+    position: absolute;
+    height: 85%;              /* Occupy 85% of screen height */
+    width: auto;
+    max-width: 50%;          /* Limit width to 50% of screen */
+    bottom: 0;
+    transition: opacity 0.3s ease;
+    opacity: 1;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;   /* Align images to bottom */
+    justify-content: center;
+}
+
+/**
+ * Character image element
+ * Actual character sprite that receives animations
+ * Separate from wrapper to prevent animation conflicts with positioning
+ */
+.character-img {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+/* =============================================================================
+   CHARACTER ANIMATIONS
+   ============================================================================= */
+
+/**
+ * Nod animation - character nods up and down
+ */
+@keyframes nod {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(10px); }
+    100% { transform: translateY(0); }
+}
+
+/**
+ * Shake animation - character shakes side to side
+ */
+@keyframes shake {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-5px); }
+    100% { transform: translateX(0); }
+}
+
+/**
+ * Leave left animation - character exits to the left
+ */
+@keyframes leaveLeft {
+    0% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(-150vw); opacity: 0; }
+}
+
+/**
+ * Leave right animation - character exits to the right
+ */
+@keyframes leaveRight {
+    0% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(150vw); opacity: 0; }
+}
+
+/**
+ * Walk left animation - character walks to the left
+ */
+@keyframes walkLeft {
+    0% { transform: translateX(0) translateY(0); }
+    25% { transform: translateX(-10px) translateY(-5px); }
+    50% { transform: translateX(-20px) translateY(0); }
+    75% { transform: translateX(-30px) translateY(-5px); }
+    100% { transform: translateX(-40px) translateY(0); }
+}
+
+/**
+ * Walk right animation - character walks to the right
+ */
+@keyframes walkRight {
+    0% { transform: translateX(0) translateY(0); }
+    25% { transform: translateX(10px) translateY(-5px); }
+    50% { transform: translateX(20px) translateY(0); }
+    75% { transform: translateX(30px) translateY(-5px); }
+    100% { transform: translateX(40px) translateY(0); }
+}
+
+/* =============================================================================
+   ANIMATION UTILITY CLASSES
+   ============================================================================= */
+
+/**
+ * Base animation class
+ * Applied to all animated elements
+ */
+.character-animate {
+    animation-duration: 0.5s;
+    animation-timing-function: ease;
+    animation-fill-mode: both;  /* Maintain final state */
+}
+
+/**
+ * Nod animation class
+ */
+.character-nod {
+    animation-name: nod;
+    animation-duration: 0.4s;
+    animation-iteration-count: 1;
+}
+
+/**
+ * Shake animation class
+ */
+.character-shake {
+    animation-name: shake;
+    animation-duration: 0.3s;
+    animation-iteration-count: 3;
+}
+
+/**
+ * Leave left animation class
+ */
+.character-leave-left {
+    animation-name: leaveLeft;
+    animation-duration: 0.8s;
+    animation-iteration-count: 1;
+}
+
+/**
+ * Leave right animation class
+ */
+.character-leave-right {
+    animation-name: leaveRight;
+    animation-duration: 0.8s;
+    animation-iteration-count: 1;
+}
+
+/**
+ * Walk left animation class
+ */
+.character-walk-left {
+    animation-name: walkLeft;
+    animation-duration: 0.6s;
+    animation-iteration-count: 2;
+}
+
+/**
+ * Walk right animation class
+ */
+.character-walk-right {
+    animation-name: walkRight;
+    animation-duration: 0.6s;
+    animation-iteration-count: 2;
+}
+
+/* =============================================================================
+   VISUAL EFFECTS CANVAS
+   ============================================================================= */
+
+/**
+ * Canvas layer for rendering visual effects
+ * Positioned above all other elements
+ */
+.effect-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;   /* Allow mouse events to pass through to dialog */
+    z-index: 20;             /* Above dialog and characters */
+}
+
+/* =============================================================================
+   CONTROL BAR
+   ============================================================================= */
+
+/**
+ * Control bar containing game control buttons
+ * Fixed position at bottom center
+ */
+.control-bar {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 50%;
+    min-width: 300px;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);  /* Subtle blur effect */
+    border-radius: 10px 10px 10px 10px;
+    padding: 6px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-bottom: none;      /* Blend with screen edge */
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+    z-index: 15;
+    pointer-events: auto;
+}
+
+/**
+ * Control button styling
+ */
+.control-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    cursor: pointer;
+    border-radius: 16px;
+    transition: background 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.control-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.control-btn:active {
+    transform: scale(0.95);
+}
+
+/**
+ * Control button icon styling
+ */
+.control-btn img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+}
+
+/* =============================================================================
+   TITLE SCREEN
+   ============================================================================= */
+
+/**
+ * Title screen container
+ * Full-screen overlay with background support
+ */
+.title-screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+/**
+ * Menu container
+ * Flex layout by default for vertical button stacking
+ */
+.title-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 200px;
+    text-align: center;
+}
+
+/**
+ * Menu button styling
+ */
+.title-menu-item {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 30px;
+    padding: 12px 24px;
+    font-size: 1.2rem;
+    font-family: 'HarmonyOS Sans', sans-serif;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    white-space: nowrap;
+}
+
+.title-menu-item:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255,255,255,0.6);
+}
+
+.title-menu-item:active {
+    transform: scale(0.95);
+}
+
+/**
+ * Absolute positioning mode for menu
+ * Used when buttons need custom positions
+ */
+.title-menu.absolute-mode {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: block;  /* Override flex */
+}
+
+/**
+ * Button positioning in absolute mode
+ */
+.title-menu.absolute-mode .title-menu-item {
+    position: absolute;
+    transform: translate(-50%, -50%);  /* Center on coordinates */
+}
+
+/* =============================================================================
+   RESPONSIVE DESIGN
+   ============================================================================= */
+
+/**
+ * Adjust layout for smaller screens
+ */
+@media (max-width: 768px) {
+    .dialog-wrapper {
+        width: 95%;
+        bottom: 20px;
+        height: 200px;
+        max-height: 200px;
+    }
+    
+    .control-bar {
+        width: 90%;
+        padding: 4px 12px;
+    }
+    
+    .control-btn {
+        font-size: 0.65rem;
+        padding: 2px 4px;
+    }
+    
+    .character {
+        max-width: 60%;
+    }
+}
+
+/**
+ * Adjust layout for larger screens
+ */
+@media (min-width: 1200px) {
+    .dialog-wrapper {
+        max-width: 1000px;
+    }
+    
+    .message {
+        font-size: 1.3rem;
+    }
+}
+
+/* =============================================================================
+   ACCESSIBILITY
+   ============================================================================= */
+
+/**
+ * Focus styling for keyboard navigation
+ */
+button:focus {
+    outline: 2px solid #ffaa00;
+    outline-offset: 2px;
+}
+
+/**
+ * Reduced motion preference
+ */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
