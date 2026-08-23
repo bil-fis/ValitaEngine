@@ -80,29 +80,86 @@ function build() {
 // =============================================================================
 
 /**
- * Registers a character with their available states/expressions
- * Characters must be registered before they can be displayed
- * 
+ * Registers a character with their available states/expressions.
+ * Characters must be registered before they can be displayed.
+ *
+ * Two modes are supported via the `options` object:
+ *
+ * 1) Legacy flat mode — one (composited) image per state:
  * @param {string} name - Unique identifier for the character
  * @param {Object} options - Character configuration
  * @param {Array<Object>} options.status - Array of state definitions
  * @param {string} options.status[].name - State name (e.g., 'normal', 'happy', 'sad')
  * @param {string} options.status[].url - URL to the image file for this state
- * 
+ *
+ * 2) Layered mode — separate body + expression layers, with multiple costumes:
+ * @param {boolean} [options.layered=false] - Mark the character as layered (body + face layers)
+ * @param {string} [options.defaultCostume] - Name of the costume to use by default
+ * @param {Object} options.costumes - Map of costume name -> costume definition
+ * @param {string} options.costumes[].body - URL of the body/base layer (always shown)
+ * @param {Object} options.costumes[].expressions - Map of expression name -> face layer image URL
+ *
  * @example
+ * // Legacy flat mode
  * regCharacter('Alice', {
  *   status: [
  *     { name: 'normal', url: 'alice_normal.png' },
- *     { name: 'happy', url: 'alice_happy.png' },
- *     { name: 'sad', url: 'alice_sad.png' }
+ *     { name: 'happy', url: 'alice_happy.png' }
  *   ]
+ * });
+ *
+ * @example
+ * // Layered mode with two costumes
+ * regCharacter('Alice', {
+ *   layered: true,
+ *   defaultCostume: 'school',
+ *   costumes: {
+ *     school: {
+ *       body: 'alice_school_body.png',      // body layer (no face)
+ *       expressions: {
+ *         normal: 'alice_school_face_calm.png',  // expression -> face image
+ *         smile:  'alice_school_face_smile.png'
+ *       }
+ *     },
+ *     cos: {
+ *       body: 'alice_cos_body.png',
+ *       expressions: {
+ *         normal: 'alice_cos_face_calm.png',
+ *         smile:  'alice_cos_face_smile.png'
+ *       }
+ *     }
+ *   }
  * });
  */
 function regCharacter(name, options) {
+    // Register the character IMMEDIATELY into the available pool, so it can be
+    // referenced (e.g. showChar / setCostume) without waiting for the script
+    // instruction to be executed during playback.
+    if (typeof setCharacter === 'function') {
+        setCharacter(name, options);
+    } else {
+        console.warn('regCharacter: setCharacter not available yet, deferring to script instruction');
+        __add({ type: 'setCharacter', name: name, options: options });
+    }
+}
+
+/**
+ * Switches the active costume of a layered character.
+ * Only valid for characters registered with `layered: true` and multiple costumes.
+ * If the character is currently on screen, it is re-rendered with the new costume
+ * (keeping its current position and expression).
+ *
+ * @param {string} name - Character identifier
+ * @param {string} costume - Costume name to switch to
+ *
+ * @example
+ * setCostume('Alice', 'cos');
+ */
+function setCostume(name, costume) {
     __add({
-        type: 'setCharacter',
+        type: 'setCostume',
         name: name,
-        options: options
+        costume: costume
     });
 }
 
@@ -150,6 +207,30 @@ function setCharFace(name, face, position) {
         name: name,
         face: face,
         position: position || 'center'
+    });
+}
+
+/**
+ * Presents an in-game branch/choice to the player.
+ * The engine stops auto-advance (and skip) at this point and shows the options.
+ * Each option jumps to the given label when selected.
+ *
+ * @param {Array<{text: string, jump: string}>} options - Choice options
+ * @param {string} options[].text - Text shown on the button
+ * @param {string} options[].jump - Label name to jump to when this option is picked
+ *
+ * @example
+ * choice([
+ *   { text: '点蛋糕', jump: 'branch_cake' },
+ *   { text: '点拿铁', jump: 'branch_latte' }
+ * ]);
+ * label('branch_cake');
+ * say('', '你选了蛋糕。', '');
+ */
+function choice(options) {
+    __add({
+        type: 'choice',
+        options: options
     });
 }
 

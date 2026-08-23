@@ -57,6 +57,12 @@ let gameState = {
     // Skip mode state (auto-advances through dialogue)
     skipMode: false,
     
+    // Title screen visibility (advancing is disabled while title is shown)
+    isTitle: false,
+    
+    // Choice / branch awaiting state (advancing is disabled until an option is chosen)
+    awaitingChoice: false,
+    
     // Volume settings (0.0 - 1.0)
     bgmVolume: 0.8,
     voiceVolume: 1.0,
@@ -149,12 +155,27 @@ function loadCSS(url) {
  * @param {string} text - Dialogue text to display
  * @param {string} voiceUrl - Optional URL for voice audio
  */
+/**
+ * Sets the name tag text and toggles its visibility.
+ * The name tag is hidden when there is no speaker (empty name).
+ * @param {string} name - Speaker name, or '' for narration
+ */
+function updateNameTag(name) {
+    if (name) {
+        nameTag.textContent = name;
+        nameTag.style.display = '';
+    } else {
+        nameTag.textContent = '';
+        nameTag.style.display = 'none';
+    }
+}
+
 function showSayLine(name, text, voiceUrl) {
     // Clear any existing typing timer
     if (typingTimer) clearTimeout(typingTimer);
     
     // Set up dialogue display
-    nameTag.textContent = name;
+    updateNameTag(name);
     fullMessage = text;
     messageBox.textContent = '';
     nextIndicator.style.opacity = '0';
@@ -201,13 +222,16 @@ function finishSayLine() {
         name: nameTag.textContent,
         text: messageBox.textContent,
         voice: currentVoiceUrl,
-        instruction: currentInstruction - 1  // Save corresponding instruction index
+        instruction: currentInstruction - 1,  // Save corresponding instruction index
+        scene: captureScene()                 // Snapshot current visual scene (bg + characters)
     });
     
     // Update history index if not in browsing mode
     if (gameState.historyIndex === -1) {
         gameState.historyIndex = gameState.history.length - 1;
     }
+    // Track the index of the line currently shown in live mode
+    gameState.currentLineIndex = gameState.history.length - 1;
     
     // Update next indicator
     nextIndicator.textContent = (currentInstruction < script.length) ? '▼' : 'END';
@@ -215,6 +239,110 @@ function finishSayLine() {
     
     // Set waiting state
     waitingForClick = true;
+}
+
+/**
+ * Resolves a layered asset entry.
+ * Accepts: undefined (no layer), a string (fixed URL), or an object map of
+ * expression-name -> URL (with an optional "default" fallback).
+ * @param {string|Object} layer
+ * @param {string} expr - current expression name
+ * @returns {string|null}
+ */
+function resolveLayer(layer, expr) {
+    if (!layer) return null;
+    if (typeof layer === 'string') return layer;
+    if (typeof layer === 'object') {
+        if (expr && layer[expr]) return layer[expr];
+        if (layer.default) return layer.default;
+    }
+    return null;
+}
+
+/**
+ * Captures a lightweight snapshot of the current visual scene
+ * (backgrounds + visible characters) so it can be restored when browsing
+ * dialogue history with the Prev/Next buttons.
+ */
+function captureScene() {
+    const scene = { backgrounds: [], characters: [] };
+    ['background', 'background2'].forEach(function(id) {
+        const el = document.getElementById(id);
+        if (el) scene.backgrounds.push({ id: id, src: el.src });
+    });
+    document.querySelectorAll('.character').forEach(function(w) {
+        const name = w.dataset.characterName;
+        if (!name) return;
+        const info = characterData[name];
+        const costume = (info && info.layered) ? info.activeCostume : undefined;
+        scene.characters.push({
+            name: name,
+            expression: w.dataset.currentExpression || '',
+            position: w.dataset.currentPosition || 'center',
+            costume: costume,
+            visible: w.style.opacity !== '0'
+        });
+    });
+    return scene;
+}
+
+/**
+ * Restores a previously captured scene (backgrounds + characters).
+ * @param {Object} scene
+ */
+function applyScene(scene) {
+    if (!scene) return;
+    scene.backgrounds.forEach(function(b) {
+        const el = document.getElementById(b.id);
+        if (el) el.src = b.src;
+    });
+    scene.characters.forEach(function(c) {
+        showCharacter(c.name, {
+            status: c.expression,
+            position: c.position,
+            costume: c.costume
+        });
+        const charId = 'char-' + c.name.replace(/\s+/g, '_');
+        const w = document.getElementById(charId);
+        if (w) w.style.opacity = c.visible ? '1' : '0';
+    });
+}
+
+/**
+ * Renders an in-game branch/choice overlay and waits for the player to pick.
+ * Selecting an option jumps to its target label.
+ * @param {Array<{text:string, jump:string}>} options
+ */
+function renderChoices(options) {
+    const existing = document.querySelector('.choice-container');
+    if (existing) existing.remove();
+    
+    const container = document.createElement('div');
+    container.className = 'choice-container';
+    
+    (options || []).forEach(function(opt) {
+        const btn = document.createElement('button');
+        btn.className = 'choice-option';
+        btn.textContent = opt.text;
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            container.remove();
+            gameState.awaitingChoice = false;
+            const targetIndex = script.findIndex(function(item) {
+                return item.type === 'label' && item.name === opt.jump;
+            });
+            if (targetIndex !== -1) {
+                currentInstruction = targetIndex + 1;
+            } else {
+                console.error('Choice target label not found:', opt.jump);
+                currentInstruction++;
+            }
+            executeNext();
+        });
+        container.appendChild(btn);
+    });
+    
+    document.body.appendChild(container);
 }
 
 // =============================================================================
@@ -332,8 +460,26 @@ function createContent() {
     messageBox = document.querySelector('.message');
     nextIndicator = document.querySelector('.next-indicator');
     
-    // Attach click handler to dialog box
-    document.querySelector('.dialog-box').addEventListener('click', doNext);
+    // Click anywhere on screen advances dialogue, except interactive UI:
+    // control bar, title screen, history panel, and choice options.
+    document.addEventListener('click', function(e) {
+        // A click while skipping cancels skip mode (does not advance)
+        if (gameState.skipMode) {
+            gameState.skipMode = false;
+            if (skipTimer) {
+                clearTimeout(skipTimer);
+                skipTimer = null;
+            }
+            return;
+        }
+        if (gameState.isTitle) return;
+        if (gameState.awaitingChoice) return;
+        if (e.target.closest('.control-bar')) return;
+        if (e.target.closest('.title-screen')) return;
+        if (e.target.closest('#history-panel')) return;
+        if (e.target.closest('.choice-container')) return;
+        doNext();
+    });
     
     // Handle window resize for canvas
     window.addEventListener('resize', () => {
@@ -411,6 +557,23 @@ function executeInstruction(ins) {
             setCharacter(ins.name, ins.options);
             currentInstruction++;
             executeNext();
+            break;
+            
+        case 'setCostume':
+            // Switch active costume of a layered character
+            setCharacterCostume(ins.name, ins.costume);
+            currentInstruction++;
+            executeNext();
+            break;
+            
+        case 'choice':
+            // Branch / choice point. Presents options and waits for player input.
+            // Skip mode stops here (we only auto-skip up to the next decision).
+            gameState.awaitingChoice = true;
+            gameState.skipMode = false;
+            waitingForClick = false;
+            renderChoices(ins.options);
+            currentInstruction++;
             break;
             
         case 'charFace':
@@ -550,14 +713,8 @@ function executeInstruction(ins) {
  * This function manages both normal progression and history navigation
  */
 function doNext() {
-    // Exit skip mode on manual interaction
-    if (gameState.skipMode) {
-        gameState.skipMode = false;
-        if (skipTimer) {
-            clearTimeout(skipTimer);
-            skipTimer = null;
-        }
-    }
+    // Ignore advance while a choice/branch is awaiting (choices handle their own clicks)
+    if (gameState.awaitingChoice) return;
     
     if (isTyping) {
         // If typing in progress, show full text immediately
@@ -573,7 +730,7 @@ function doNext() {
             gameState.historyIndex++;
             const nextHistory = gameState.history[gameState.historyIndex];
             
-            nameTag.textContent = nextHistory.name;
+            updateNameTag(nextHistory.name);
             messageBox.textContent = nextHistory.text;
             fullMessage = nextHistory.text;
             currentVoiceUrl = nextHistory.voice || '';
@@ -582,6 +739,9 @@ function doNext() {
             if (currentVoiceUrl && !gameState.isMuted) {
                 playVoice(currentVoiceUrl);
             }
+            
+            // Restore the visual scene (backgrounds + characters) captured at this line
+            applyScene(nextHistory.scene);
             
             isTyping = false;
             if (typingTimer) {
@@ -626,6 +786,14 @@ function doNext() {
  * @param {string} action - Action identifier for the button
  */
 function handleControlButton(action) {
+    // Any manual control interaction cancels skip mode
+    if (gameState.skipMode && action !== 'skip') {
+        gameState.skipMode = false;
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
+    }
     switch (action) {
         case 'prev': showPrevLine(); break;
         case 'next': doNext(); break;
@@ -657,9 +825,11 @@ function showPrevLine() {
     // Cannot go back if no history
     if (gameState.history.length < 1) return;
     
-    // Enter history browsing mode if not already
+    // Enter history browsing mode if not already.
+    // Anchor to the CURRENT line (not the absolute last) so that, when the
+    // player is on the first dialogue, pressing Prev does NOT wrap to the last.
     if (gameState.historyIndex === -1) {
-        gameState.historyIndex = gameState.history.length - 1;
+        gameState.historyIndex = gameState.currentLineIndex;
     }
     
     // Go back to previous history entry
@@ -667,7 +837,7 @@ function showPrevLine() {
         gameState.historyIndex--;
         const prev = gameState.history[gameState.historyIndex];
         
-        nameTag.textContent = prev.name;
+        updateNameTag(prev.name);
         messageBox.textContent = prev.text;
         fullMessage = prev.text;
         currentVoiceUrl = prev.voice || '';
@@ -676,6 +846,9 @@ function showPrevLine() {
         if (currentVoiceUrl && !gameState.isMuted) {
             playVoice(currentVoiceUrl);
         }
+        
+        // Restore the visual scene (backgrounds + characters) captured at this line
+        applyScene(prev.scene);
         
         isTyping = false;
         if (typingTimer) {
@@ -688,7 +861,7 @@ function showPrevLine() {
         nextIndicator.style.opacity = '1';
     } else {
         // At first history entry - clear dialog
-        if (nameTag) nameTag.textContent = '';
+        updateNameTag('');
         if (messageBox) messageBox.textContent = '';
         fullMessage = '';
         currentVoiceUrl = '';
@@ -717,7 +890,7 @@ function toggleSkipMode() {
             if (typingTimer) clearTimeout(typingTimer);
             messageBox.textContent = fullMessage;
             isTyping = false;
-            finishLine();
+            finishSayLine();
         }
         // Start auto-skipping
         skipNext();
@@ -731,18 +904,26 @@ function toggleSkipMode() {
 }
 
 /**
- * Recursively advances dialogue in skip mode
+ * Recursively advances dialogue in skip mode.
+ * Continues forward until it reaches a branch/choice point (which stops skip
+ * and presents the options) or the script ends.
  */
 function skipNext() {
     if (!gameState.skipMode) return;
     
-    if (currentLine < script.length) {
+    if (currentInstruction < script.length) {
         doNext();
+    }
+    
+    // Stops when skip was cancelled (e.g. a choice was reached) or script ended
+    if (gameState.skipMode && currentInstruction < script.length) {
         skipTimer = setTimeout(skipNext, 100);
     } else {
-        // No more dialogue - exit skip mode
         gameState.skipMode = false;
-        skipTimer = null;
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
     }
 }
 
@@ -1092,34 +1273,104 @@ function toggleControlBar() {
  * @param {Object} option - Configuration object with status array
  * @param {Array} option.status - Array of state objects { name, url }
  */
+/**
+ * Registers a character with their available states/expressions.
+ * Two modes are supported:
+ *
+ * 1) Legacy flat mode:
+ *    regCharacter('Alice', { status: [{ name, url }, ...] })
+ *    Each state maps a name to a single (fully composited) image.
+ *
+ * 2) Layered mode (for assets split into body + expression layers):
+ *    regCharacter('Alice', {
+ *      layered: true,
+ *      defaultCostume: 'school',
+ *      costumes: {
+ *        school: {
+ *          body: 'alice_body.png',           // body / base layer (always shown)
+ *          expressions: {                     // expression name -> face layer image
+ *            normal: 'alice_face_calm.png',
+ *            smile:  'alice_face_smile.png'
+ *          }
+ *        },
+ *        cos: { body: 'alice_cos_body.png', expressions: { ... } }
+ *      }
+ *    });
+ *
+ * @param {string} name - Unique identifier for the character
+ * @param {Object} option - Character configuration
+ */
 function setCharacter(name, option) {
-    if (!option || !Array.isArray(option.status)) {
-        console.error('setCharacter: option.status must be an array');
+    if (!option) {
+        console.error('setCharacter: option is required');
         return;
     }
-    
-    if (!characterData[name]) {
-        characterData[name] = {};
+
+    // ---- Layered mode: body + expression layers, with costumes ----
+    if (option.layered) {
+        if (!option.costumes || typeof option.costumes !== 'object') {
+            console.error('setCharacter: layered character requires a "costumes" object');
+            return;
+        }
+        const costumeNames = Object.keys(option.costumes);
+        if (costumeNames.length === 0) {
+            console.error('setCharacter: "costumes" object is empty');
+            return;
+        }
+        for (const cName of costumeNames) {
+            const c = option.costumes[cName];
+            if (!c || !c.body) {
+                console.error(`setCharacter: costume "${cName}" must have a "body" image`);
+                return;
+            }
+            if (!c.expressions || typeof c.expressions !== 'object') {
+                console.error(`setCharacter: costume "${cName}" must have an "expressions" map`);
+                return;
+            }
+        }
+        const defaultCostume = (option.defaultCostume && option.costumes[option.defaultCostume])
+            ? option.defaultCostume
+            : costumeNames[0];
+        characterData[name] = {
+            layered: true,
+            costumes: option.costumes,
+            defaultCostume: defaultCostume,
+            activeCostume: defaultCostume
+        };
+        console.log(`Character "${name}" registered as LAYERED with costumes:`, costumeNames, '| default:', defaultCostume);
+        return;
     }
-    
-    // Register each state
+
+    // ---- Legacy flat mode ----
+    if (!Array.isArray(option.status)) {
+        console.error('setCharacter: option.status must be an array (or enable layered mode)');
+        return;
+    }
+    const states = {};
     option.status.forEach(function(item) {
         if (item.name && item.url) {
-            characterData[name][item.name] = item.url;
+            states[item.name] = item.url;
         } else {
             console.warn('setCharacter: status item must contain name and url', item);
         }
     });
-    
-    console.log(`Character "${name}" registered with states:`, Object.keys(characterData[name]));
+    characterData[name] = {
+        layered: false,
+        states: states
+    };
+    console.log(`Character "${name}" registered with states:`, Object.keys(states));
 }
 
 /**
- * Displays a character at a specified position with a specific expression
- * @param {string} name - Character name identifier
- * @param {Object} option - Display configuration
- * @param {string} option.status - State/expression name to display
- * @param {string} option.position - Position: 'left', 'center', or 'right'
+ * Displays/shows a character on screen.
+ * For layered characters, this composites the active costume's body layer
+ * with the requested expression (face) layer.
+ *
+ * @param {string} name - Character identifier
+ * @param {Object} option - Display options
+ * @param {string} [option.status] - State (legacy) or expression name (layered)
+ * @param {string} [option.position='center'] - 'left' | 'center' | 'right'
+ * @param {string} [option.costume] - (layered only) costume to switch to before showing
  */
 function showCharacter(name, option) {
     // Validate character is registered
@@ -1127,42 +1378,120 @@ function showCharacter(name, option) {
         console.error(`showCharacter: Character "${name}" not registered, call setCharacter first`);
         return;
     }
-    
+    const charInfo = characterData[name];
+
+    // Costume switch (layered characters only)
+    if (option.costume && charInfo.layered) {
+        if (charInfo.costumes[option.costume]) {
+            charInfo.activeCostume = option.costume;
+        } else {
+            console.error(`showCharacter: Costume "${option.costume}" not found for "${name}"`);
+        }
+    }
+
     const statusName = option.status;
     const position = option.position || 'center';
-    const imgUrl = characterData[name][statusName];
-    
-    if (!imgUrl) {
-        console.error(`showCharacter: Character "${name}" has no state "${statusName}"`);
-        return;
+
+    // Resolve image URLs depending on character type
+    let imgUrl = null;   // legacy single image
+    let bodyUrl = null;  // layered body layer
+    let faceUrl = null;  // layered expression (face) layer
+    let costume = null;  // active costume definition (layered only)
+    if (charInfo.layered) {
+        costume = charInfo.costumes[charInfo.activeCostume];
+        bodyUrl = costume.body;
+        if (!bodyUrl) {
+            console.error(`showCharacter: Costume "${charInfo.activeCostume}" for "${name}" has no body image`);
+            return;
+        }
+        if (statusName) {
+            // Expression directly points to the face image
+            faceUrl = costume.expressions[statusName];
+            if (!faceUrl) {
+                console.error(`showCharacter: Expression "${statusName}" not found in costume "${charInfo.activeCostume}" for "${name}"`);
+                return;
+            }
+        }
+    } else {
+        const states = charInfo.states || charInfo;
+        imgUrl = states[statusName];
+        if (!imgUrl) {
+            console.error(`showCharacter: Character "${name}" has no state "${statusName}"`);
+            return;
+        }
     }
-    
+
     const charactersDiv = document.querySelector('.characters');
     if (!charactersDiv) {
         console.error('showCharacter: Character container .characters not found');
         return;
     }
-    
+
     const charId = 'char-' + name.replace(/\s+/g, '_');
     let charWrapper = document.getElementById(charId);
-    
+
     if (!charWrapper) {
         // Create wrapper element for positioning
         charWrapper = document.createElement('div');
         charWrapper.id = charId;
         charWrapper.classList.add('character');
         charactersDiv.appendChild(charWrapper);
-        
-        // Create image element for animation
-        const charImg = document.createElement('img');
-        charImg.classList.add('character-img');
-        charWrapper.appendChild(charImg);
+
+        if (charInfo.layered) {
+            // Layered: a sprite container holds body + skin + face layers
+            const sprite = document.createElement('div');
+            sprite.classList.add('character-sprite');
+            const bodyImg = document.createElement('img');
+            bodyImg.classList.add('character-body');
+            const skinImg = document.createElement('img');
+            skinImg.classList.add('character-skin');
+            const faceImg = document.createElement('img');
+            faceImg.classList.add('character-face');
+            sprite.appendChild(bodyImg);
+            sprite.appendChild(skinImg);
+            sprite.appendChild(faceImg);
+            charWrapper.appendChild(sprite);
+        } else {
+            // Create image element for animation
+            const charImg = document.createElement('img');
+            charImg.classList.add('character-img');
+            charWrapper.appendChild(charImg);
+        }
     }
-    
-    const charImg = charWrapper.querySelector('.character-img');
-    charImg.src = imgUrl;
-    charImg.alt = name + ' - ' + statusName;
-    
+
+    if (charInfo.layered) {
+        charWrapper.querySelector('.character-body').src = bodyUrl;
+        // Skin layer (optional body shading). May be a fixed URL or an
+        // expression-keyed map with a "default" fallback.
+        const skinImg = charWrapper.querySelector('.character-skin');
+        const activeCostumeDef = charInfo.costumes[charInfo.activeCostume];
+        const skinUrl = resolveLayer(activeCostumeDef ? activeCostumeDef.skin : null, statusName);
+        if (skinUrl) {
+            skinImg.style.display = '';
+            skinImg.src = skinUrl;
+        } else {
+            skinImg.style.display = 'none';
+            skinImg.removeAttribute('src');
+        }
+        const faceImg = charWrapper.querySelector('.character-face');
+        if (faceUrl) {
+            faceImg.style.display = '';
+            faceImg.src = faceUrl;
+        } else {
+            faceImg.style.display = 'none';
+            faceImg.removeAttribute('src');
+        }
+    } else {
+        const charImg = charWrapper.querySelector('.character-img');
+        charImg.src = imgUrl;
+        charImg.alt = name + ' - ' + statusName;
+    }
+
+    // Remember current state so costume switching can re-render correctly
+    charWrapper.dataset.characterName = name;
+    charWrapper.dataset.currentExpression = statusName || '';
+    charWrapper.dataset.currentPosition = position;
+
     // Set positioning
     if (position === 'left') {
         charWrapper.style.left = '10%';
@@ -1183,8 +1512,42 @@ function showCharacter(name, option) {
         charWrapper.dataset.initialPosition = 'right';
         charWrapper.dataset.initialRight = '10%';
     }
-    
+
     charWrapper.style.opacity = '1';
+}
+
+/**
+ * Switches the active costume of a layered character and re-renders it
+ * if it is currently shown (preserving position and current expression).
+ *
+ * @param {string} name - Character identifier
+ * @param {string} costume - Costume name to switch to
+ */
+function setCharacterCostume(name, costume) {
+    const info = characterData[name];
+    if (!info) {
+        console.error(`setCharacterCostume: Character "${name}" not registered`);
+        return;
+    }
+    if (!info.layered) {
+        console.error(`setCharacterCostume: Character "${name}" is not a layered character`);
+        return;
+    }
+    if (!info.costumes[costume]) {
+        console.error(`setCharacterCostume: Costume "${costume}" not found for "${name}"`);
+        return;
+    }
+    info.activeCostume = costume;
+
+    const charId = 'char-' + name.replace(/\s+/g, '_');
+    const charWrapper = document.getElementById(charId);
+    if (charWrapper) {
+        const expr = charWrapper.dataset.currentExpression || '';
+        const pos = charWrapper.dataset.currentPosition || 'center';
+        showCharacter(name, { status: expr, position: pos });
+    } else {
+        console.log(`setCharacterCostume: "${name}" not currently shown; active costume set to "${costume}"`);
+    }
 }
 
 /**
@@ -1238,7 +1601,9 @@ function animateCharacter(name, animation, options = {}) {
         return;
     }
     
-    const charImg = charWrapper.querySelector('.character-img');
+    // For layered characters the animation target is the sprite container,
+    // for legacy characters it is the single image.
+    const charImg = charWrapper.querySelector('.character-sprite') || charWrapper.querySelector('.character-img');
     if (!charImg) {
         console.error('animateCharacter: Character image not found');
         return;
@@ -1749,6 +2114,8 @@ function showTitle(option) {
         titleScreen = null;
     }
     
+    gameState.isTitle = true;
+
     // Hide game interface
     const dialogWrapper = document.querySelector('.dialog-wrapper');
     const controlBar = document.querySelector('.control-bar');
@@ -1837,7 +2204,8 @@ function startGame() {
         titleScreen.remove();
         titleScreen = null;
     }
-    
+    gameState.isTitle = false;
+
     // Show game interface
     const dialogWrapper = document.querySelector('.dialog-wrapper');
     const controlBar = document.querySelector('.control-bar');

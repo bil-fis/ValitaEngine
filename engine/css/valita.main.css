@@ -267,6 +267,70 @@ img {
     object-fit: contain;
 }
 
+/**
+ * Layered character sprite container
+ * Holds the body, skin and expression (face) layers stacked together so they can be
+ * animated as a single unit without conflicting with the wrapper's positioning transform.
+ *
+ * NOTE: the body layer is in normal flow (position: relative) so it provides the
+ * sprite with an intrinsic size. The skin and face layers are absolutely positioned
+ * on top of it. Without an in-flow element the container would collapse to width: 0.
+ */
+.character-sprite {
+    position: relative;
+    height: 100%;
+    width: auto;
+}
+
+/**
+ * Body (base) layer of a layered character.
+ * Rendered in normal flow so the sprite gets its width; skin and face overlay it.
+ */
+.character-body {
+    position: relative;
+    display: block;
+    bottom: 0;
+    left: 0;
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    z-index: 2;
+}
+
+/**
+ * Skin (body shading) layer of a layered character.
+ * Rendered BELOW the body, above the background, aligned to it.
+ * Layer order (bottom -> top): skin -> body -> face
+ */
+.character-skin {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/**
+ * Expression (face) layer of a layered character.
+ * Rendered on top of the body and skin layers, aligned to them.
+ */
+.character-face {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    z-index: 3;
+    pointer-events: none;
+}
+
 /* =============================================================================
    CHARACTER ANIMATIONS
    ============================================================================= */
@@ -412,7 +476,7 @@ img {
     width: 100%;
     height: 100%;
     pointer-events: none;   /* Allow mouse events to pass through to dialog */
-    z-index: 20;             /* Above dialog and characters */
+    z-index: 8;              /* Above characters/background, BELOW dialog box (10) so effects never cover text */
 }
 
 /* =============================================================================
@@ -615,6 +679,58 @@ img {
 button:focus {
     outline: 2px solid #ffaa00;
     outline-offset: 2px;
+}
+
+/* =============================================================================
+   IN-GAME CHOICE / BRANCH OVERLAY
+   ============================================================================= */
+
+/**
+ * Choice container overlay - centered near the bottom of the screen.
+ * Clicks on the container itself are ignored by the global advance handler
+ * (the choices handle their own clicks).
+ */
+.choice-container {
+    position: absolute;
+    left: 50%;
+    bottom: 22%;
+    transform: translateX(-50%);
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+    width: 80%;
+    max-width: 560px;
+    pointer-events: auto;
+}
+
+/**
+ * Individual choice button
+ */
+.choice-option {
+    width: 100%;
+    background: rgba(20, 20, 35, 0.82);
+    backdrop-filter: blur(8px);
+    color: #ffffff;
+    border: 1px solid rgba(255, 170, 0, 0.5);
+    border-radius: 14px;
+    padding: 16px 22px;
+    font-size: 1.15rem;
+    font-family: 'HarmonyOS Sans', sans-serif;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.1s ease, border-color 0.2s ease;
+    text-align: center;
+}
+
+.choice-option:hover {
+    background: rgba(255, 170, 0, 0.25);
+    border-color: rgba(255, 170, 0, 0.9);
+    transform: translateY(-2px);
+}
+
+.choice-option:active {
+    transform: scale(0.98);
 }
 
 /**
