@@ -374,22 +374,6 @@ function animate(name, animation, options) {
 // =============================================================================
 
 /**
- * Sets the background image for the scene
- * This loads the image into the primary background layer
- * 
- * @param {string} url - URL of the background image
- * 
- * @example
- * bg('scenes/classroom.jpg');
- */
-function bg(url) {
-    __add({
-        type: 'bg',
-        url: url
-    });
-}
-
-/**
  * Loads a background image into the secondary layer
  * Used for creating smooth transitions between backgrounds
  * 
@@ -470,22 +454,6 @@ function hideChar(name) {
 // =============================================================================
 // AUDIO SYSTEM - BACKGROUND MUSIC
 // =============================================================================
-
-/**
- * Plays background music
- * Background music loops continuously
- * 
- * @param {string} url - URL of the BGM file
- * 
- * @example
- * bgm('music/theme.mp3');
- */
-function bgm(url) {
-    __add({
-        type: 'bgm',
-        url: url
-    });
-}
 
 /**
  * Stops the currently playing background music
@@ -649,43 +617,6 @@ function wait(ms) {
 // SCRIPT FLOW CONTROL
 // =============================================================================
 
-/**
- * Creates a label for jump targets
- * Labels are invisible markers that can be jumped to
- * 
- * @param {string} name - Unique label name
- * 
- * @example
- * label('choice_1');
- * // ... script continues ...
- * jump('choice_1'); // Jump back to label
- */
-function label(name) {
-    __add({
-        type: 'label',
-        name: name
-    });
-}
-
-/**
- * Jumps to a specified label in the script
- * This allows for branching and looping
- * 
- * @param {string} label - Name of the label to jump to
- * 
- * @example
- * label('loop_start');
- * say('Alice', 'This will repeat!');
- * wait(2000);
- * jump('loop_start');
- */
-function jump(label) {
-    __add({
-        type: 'jump',
-        label: label
-    });
-}
-
 // =============================================================================
 // EXTENDED FEATURE API (additive)
 // These mirror the engine's window.ve surface. Buffering instructions are added
@@ -748,16 +679,6 @@ function setCharScale(name, scale) {
  */
 function setGlobalCharScale(scale) {
     __add({ type: 'setGlobalCharScale', scale: scale });
-}
-
-/**
- * Moves a character. `position` may be 'left'|'center'|'right'; `x`/`y` override
- * with explicit values (e.g. '30%', '0px').
- * @example moveChar('Alice', { position: 'left' });
- * @example moveChar('Alice', { x: '25%', y: '10%' });
- */
-function moveChar(name, option) {
-    __add({ type: 'moveChar', name: name, option: option || {} });
 }
 
 /**
@@ -999,6 +920,30 @@ function stopvoice() {
  */
 function button(options) {
     __add({ type: 'button', options: options || {} });
+}
+
+/**
+ * 图片 + 文字按钮（对应 Tyrano glink，也作为 Valita 原生链接按钮）。
+ * @param {Object} options - { text, graphic, enterimg, color, font_color, x, y, width, height, size, bold, target, storage, role }
+ */
+function glink(options) {
+    __add({ type: 'glink', options: options || {} });
+}
+
+/**
+ * 暂停主流程并打开子场景（自定义页面，对应 Tyrano sleepgame）。
+ * @param {string} file - 子场景文件名（相对 scenarioPrefix）
+ * @param {string} [target] - 子场景内标签名（空则从开头执行）
+ */
+function sleepGame(file, target) {
+    __add({ type: 'sleepgame', file: file || '', label: target || '' });
+}
+
+/**
+ * 关闭子场景并恢复主流程（对应 Tyrano awakegame）。
+ */
+function awakeGame() {
+    __add({ type: 'awakegame' });
 }
 
 /**

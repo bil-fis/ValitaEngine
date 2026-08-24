@@ -733,6 +733,49 @@ button:focus {
     transform: scale(0.98);
 }
 
+/* =============================================================================
+   TYRANO-COMPATIBLE BUTTONS (glink / button)
+   图片+文字按钮（glink）与自定义图片按钮（button）覆盖层
+   ============================================================================= */
+
+/**
+ * UI 覆盖层容器：层本身穿透点击，子按钮恢复可点击。
+ * UI overlay layer: transparent to clicks; children opt back in.
+ */
+#ui-layer,
+#fix-layer {
+    pointer-events: none;
+}
+#ui-layer > *,
+#fix-layer > * {
+    pointer-events: auto;
+}
+
+/**
+ * glink 图片+文字按钮：文字在背景图上层居中，支持描边以增强可读性。
+ * glink image+text button: text centered over the background image.
+ */
+.glink-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #ffffff;
+    font-family: 'HarmonyOS Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    -webkit-text-stroke: 0.5px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/**
+ * 固定按钮（fix="true"）默认定位在 UI 层。
+ * Fixed buttons (fix="true") live on the fix layer.
+ */
+.fix-layer {
+    position: absolute;
+}
+
 /**
  * Reduced motion preference
  */

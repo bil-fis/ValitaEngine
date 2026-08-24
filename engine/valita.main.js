@@ -44,6 +44,306 @@ let currentVoice = null;  // Voice audio object
 let sndAudios = [];       // Array of sound effect audio objects
 let sndChannels = {};     // SE 声道缓冲：{ bufId: Audio }
 
+// 浏览器自动播放策略：音频/带声视频需用户首次交互后才能播放。
+// 未解锁时 play() 失败的音频暂存于此，首次交互后统一重试。
+// Browser autoplay policy: audio needs a user gesture. Failed plays are queued
+// here and retried on the first user interaction.
+let audioUnlocked = false;
+const pendingAudios = [];
+
+/**
+ * 解锁音频自动播放：在首次用户交互（点击/触摸/按键）时触发。
+ * 解锁后重试所有因自动播放限制而失败的音频。
+ * Unlock audio autoplay on first user gesture, then retry queued audios.
+ */
+function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    pendingAudios.forEach(function (a) {
+        if (a && !a._ended) {
+            a.play().catch(function () {});
+        }
+    });
+    pendingAudios.length = 0;
+}
+
+// 首次交互即解锁（一次性，不重复绑定）
+// Unlock once on the first gesture (bind only once).
+['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (evt) {
+    window.addEventListener(evt, unlockAudio, { once: true, passive: true });
+});
+
+/**
+ * 安全播放：自动播放被拦截时，若尚未解锁则暂存等待解锁后重试。
+ * Safe play: if autoplay is blocked, queue the audio for retry after unlock.
+ * @param {HTMLAudioElement|HTMLVideoElement} el - 待播放的媒体元素
+ * @param {boolean} mutedFallback - 是否允许静音回退（视频用）
+ */
+function safePlay(el, mutedFallback) {
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+        p.catch(function () {
+            // 静音回退：视频静音后允许自动播放 / muted fallback for video
+            if (mutedFallback && !el.muted) {
+                el.muted = true;
+                el.play().catch(function () {});
+                return;
+            }
+            if (!audioUnlocked) {
+                pendingAudios.push(el);
+            }
+        });
+    }
+}
+
+// Plugin List
+let pluginList = [
+    {name: 'ksConverter', path: 'plugins/ksConverter.js'}
+];
+
+// Tyrano Compatible Variables
+sf = {}
+f = {}
+tf = {}
+// 从 localStorage 恢复永久变量 sf（跨会话持久化）
+// Restore permanent variables (sf) from localStorage across sessions.
+try {
+    const savedSf = localStorage.getItem('valita_sf');
+    if (savedSf) {
+        const parsed = JSON.parse(savedSf);
+        if (parsed && typeof parsed === 'object') sf = parsed;
+    }
+} catch (e) {}
+
+// Resource Prefix
+let ResourceConfig = {
+    bgPrefix: './data/bgimage/',
+    fgPrefix: './data/fgimage/',
+    bgmPrefix: './data/sound/bgm/',
+    voicePrefix: './data/sound/voice/',
+    sndPrefix: './data/sound/snd/',
+    videoPrefix: './data/video/',
+    imagePrefix: './data/image/'
+};
+
+/**
+ * Resolves a resource URL against a configured prefix.
+ * 资源地址解析：若 url 已为绝对地址(http)或相对根地址(./)则原样返回，
+ * 否则自动拼接对应资源的 ResourceConfig 前缀。
+ * @param {string} url - 原始资源地址
+ * @param {string} prefix - 资源前缀（取自 ResourceConfig）
+ * @returns {string} 解析后的完整地址
+ */
+function resolveResourceUrl(url, prefix) {
+    if (url && !url.startsWith('http') && !url.startsWith('./')) {
+        url = prefix + url;
+    }
+    return url;
+}
+
+// Tyrano 设计分辨率（原游戏 1280x720）。脚本中的绝对坐标（如 glink x/y）
+// 需按此比例映射到当前窗口。设计分辨率可在 userscripts 中覆盖。
+// Tyrano design resolution (1280x720). Absolute coords in scripts (e.g. glink x/y)
+// are scaled to the current window. Overridable in userscripts.
+let designWidth = 1280;
+let designHeight = 720;
+
+// 数据目录前缀（Config.tjs / KeyConfig.js / others 字体等位于此目录）。
+// dataPrefix for the game's data directory (Config.tjs, KeyConfig.js, fonts).
+// 可在 userscripts 中覆盖。 Overridable in userscripts.
+let dataPrefix = './data/';
+
+/**
+ * 解析 Tyrano Config.tjs 内容（;key=value 格式）为配置对象。
+ * Parses Tyrano Config.tjs content (;key=value) into a config object.
+ * @param {string} text - Config.tjs 文本内容
+ * @returns {Object} 键值映射
+ */
+function parseTjsConfig(text) {
+    const cfg = {};
+    if (!text) return cfg;
+    const lines = String(text).split(/\r?\n/);
+    lines.forEach(function (line) {
+        const t = line.trim();
+        if (!t || t[0] !== ';') return;
+        const body = t.slice(1);
+        const eq = body.indexOf('=');
+        if (eq < 0) return;
+        const key = body.slice(0, eq).trim();
+        let val = body.slice(eq + 1).trim();
+        // 去掉首尾引号 / strip quotes
+        if ((val[0] === '"' && val[val.length - 1] === '"') ||
+            (val[0] === "'" && val[val.length - 1] === "'")) {
+            val = val.slice(1, -1);
+        }
+        cfg[key] = val;
+    });
+    return cfg;
+}
+
+/**
+ * 注入 @font-face 加载字体。
+ * Injects an @font-face rule to load a font.
+ * @param {string} family - 字体族名
+ * @param {string} url - 字体文件 URL
+ */
+function loadFont(family, url) {
+    if (!family || !url) return;
+    try {
+        const style = document.createElement('style');
+        style.textContent = "@font-face { font-family: '" + family + "'; src: url('" + url + "') format('truetype'); }";
+        document.head.appendChild(style);
+        // 预加载字体资源 / preload the font resource
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'font';
+        link.href = url;
+        link.type = 'font/ttf';
+        link.crossOrigin = 'anonymous';
+        document.head.appendChild(link);
+    } catch (e) {
+        console.warn('loadFont failed:', family, e);
+    }
+}
+
+/**
+ * 加载并应用 Tyrano Config.tjs（设计分辨率、默认字号、默认字体等）。
+ * Loads and applies Tyrano Config.tjs (resolution, font size, default font, etc.).
+ * @param {string} url - Config.tjs 的 URL（可选，默认 dataPrefix + 'system/Config.tjs'）
+ */
+async function loadTyranoConfig(url) {
+    const target = url || dataPrefix + 'system/Config.tjs';
+    try {
+        const resp = await fetch(target);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const cfg = parseTjsConfig(await resp.text());
+        // 设计分辨率 / design resolution
+        if (cfg.scWidth) designWidth = parseInt(cfg.scWidth, 10) || designWidth;
+        if (cfg.scHeight) designHeight = parseInt(cfg.scHeight, 10) || designHeight;
+        // 默认字号 / default font size
+        if (cfg.defaultFontSize) window.__tyranoDefaultFontSize = parseInt(cfg.defaultFontSize, 10);
+        // 默认字体（userFace） / default font
+        if (cfg.userFace) {
+            window.__tyranoUserFace = cfg.userFace;
+            // 尝试从 others 目录加载同名 .ttf
+            loadFont(cfg.userFace, dataPrefix + 'others/' + cfg.userFace + '.ttf');
+        }
+        window.__tyranoConfig = cfg;
+        console.log('Tyrano Config loaded:', { scWidth: designWidth, scHeight: designHeight, userFace: cfg.userFace });
+        return cfg;
+    } catch (e) {
+        console.warn('loadTyranoConfig failed:', e);
+        return {};
+    }
+}
+
+/**
+ * 加载 Tyrano KeyConfig.js 并绑定键盘/鼠标操作。
+ * Loads Tyrano KeyConfig.js and binds key/mouse actions.
+ * @param {string} url - KeyConfig.js 的 URL（可选，默认 dataPrefix + 'system/KeyConfig.js'）
+ */
+async function loadTyranoKeyConfig(url) {
+    const target = url || dataPrefix + 'system/KeyConfig.js';
+    try {
+        const resp = await fetch(target);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        let text = await resp.text();
+        // KeyConfig.js 定义全局 __tyrano_key_config；用 Function 求值提取
+        // KeyConfig.js defines __tyrano_key_config; evaluate it to extract.
+        let cfg = null;
+        try {
+            const fn = new Function('window', text + '\n;return typeof __tyrano_key_config !== "undefined" ? __tyrano_key_config : null;');
+            cfg = fn(window);
+        } catch (e2) {
+            console.warn('KeyConfig eval failed:', e2);
+        }
+        window.__tyranoKeyConfig = cfg || null;
+        bindTyranoKeys(cfg);
+        return cfg;
+    } catch (e) {
+        console.warn('loadTyranoKeyConfig failed:', e);
+        return null;
+    }
+}
+
+/**
+ * 绑定 Tyrano 键盘/鼠标操作到引擎动作。
+ * Binds Tyrano key/mouse actions to engine actions.
+ * @param {Object} cfg - __tyrano_key_config 对象
+ */
+function bindTyranoKeys(cfg) {
+    if (!cfg) return;
+    const keyMap = cfg.key || {};
+    document.addEventListener('keydown', function (e) {
+        const action = keyMap[String(e.keyCode)];
+        if (!action) return;
+        if (typeof action === 'function') { try { action(); } catch (err) {} return; }
+        // 动作映射到引擎 / map action to engine
+        switch (action) {
+            case 'next':
+                if (typeof doNext === 'function') doNext();
+                break;
+            case 'hidemessage':
+                hideMessageWindow();
+                break;
+            case 'skip':
+                // 切换跳过模式 / toggle skip mode
+                gameState.skipMode = !gameState.skipMode;
+                break;
+            case 'menu':
+                if (typeof openSettings === 'function') openSettings();
+                break;
+            default:
+                break;
+        }
+    });
+    const mouseMap = cfg.mouse || {};
+    document.addEventListener('contextmenu', function (e) {
+        const action = mouseMap['right'];
+        if (action === 'hidemessage') { hideMessageWindow(); }
+        e.preventDefault();
+    });
+}
+
+/**
+ * 隐藏消息窗口（对话框）。对应 Tyrano 的 hidemessage 动作。
+ * Hides the message window (dialogue box). Maps Tyrano's hidemessage action.
+ */
+function hideMessageWindow() {
+    const msg = document.querySelector('.message-box, .message, .name-tag');
+    if (msg) {
+        const parent = msg.closest('.message-window, .message-area, .text-window');
+        if (parent) parent.style.display = 'none';
+        else msg.style.display = 'none';
+    }
+}
+
+/**
+ * 将 Tyrano 设计分辨率坐标映射到当前窗口坐标。
+ * Maps a Tyrano design-resolution coordinate to the current window coordinate.
+ * @param {number} v - 设计坐标
+ * @param {boolean} horizontal - true 为 X 轴（按宽缩放），false 为 Y 轴（按高缩放）
+ */
+function scaleCoord(v, horizontal) {
+    if (v === undefined || v === null) return 0;
+    const n = parseFloat(v);
+    if (isNaN(n)) return 0;
+    const base = horizontal ? window.innerWidth : window.innerHeight;
+    const design = horizontal ? designWidth : designHeight;
+    if (!design) return n;
+    return n * (base / design);
+}
+
+/**
+ * Tyrano 颜色转换：0xRRGGBB -> #RRGGBB，其余（颜色名/十六进制）原样返回。
+ * Tyrano color conversion: 0xRRGGBB -> #RRGGBB, others passed through.
+ */
+function convertColor(val) {
+    if (typeof val !== 'string') return val;
+    if (val.indexOf('0x') !== -1) return val.replace('0x', '#');
+    return val;
+}
+
 // Game State Management
 let gameState = {
     // Array of dialogue history entries
@@ -80,6 +380,21 @@ let script = [];           // Array of script instructions
 let currentInstruction = 0; // Index of current instruction being executed
 let waitingForClick = false; // Flag indicating if engine is waiting for user input
 
+// 跨文件跳转 / 调用 (Cross-file jump / call)
+// Tyrano 的多文件结构：jump storage="scene1.ks" target="*start" 需要运行时加载外部脚本。
+// 场景目录前缀可在 userscripts 中覆盖（如 './demo/out/data/scenario/'）。
+let scenarioPrefix = './data/scenario/';
+// 调用栈：每帧保存 { script, index }，支持跨文件 call/return 嵌套。
+// Call stack: each frame holds { script, index } to support nested cross-file call/return.
+let callStack = [];
+// 睡眠栈：sleepgame 暂停主流程并打开子场景（自定义页面），awakegame 恢复。
+// Sleep stack: sleepgame suspends the main flow to open a sub-scenario (custom page);
+// awakegame restores it. Independent from callStack so the two don't interfere.
+let sleepStack = [];
+// 标题场景文件名（backtitle / menu 的 title 动作跳转目标），可在 userscripts 覆盖。
+// Title scenario file name (jump target for backtitle / menu title action). Overridable.
+let titleScenarioFile = 'title_screen.ks';
+
 // Typewriter Effect State
 let isTyping = false;      // Flag indicating if text is being typed
 let typingTimer = null;    // Timer for typewriter effect
@@ -108,13 +423,16 @@ window.onload = () => {
     // Load localization
     loadLanguage();
 
+    // Load Plugins
+    initPlugins();
+
     // Load script generator first, then the user script. The user script calls
     // scriptGen helpers (e.g. reset()) at the very top, so scriptGen.js must be
     // fully executed before the user script runs. Chaining via onload
     // guarantees this ordering regardless of download speed.
     // NOTE: swap the path back to "userscripts/main.js" to run the original demo.
     loadScript("engine/scriptGen.js", function () {
-        loadScript("userscripts/test_all.js");
+        loadScript("userscripts/main.js");
     });
 
     // Initialize visual effects engine
@@ -124,6 +442,17 @@ window.onload = () => {
     hideDialogBox();
     toggleControlBar();
 };
+
+/**
+ * 初始化插件
+ */
+function initPlugins() {
+    for (const plugin of pluginList) {
+        loadScript(plugin.path, () => {
+            console.log(`Plugin loaded: ${plugin.name}`);
+        });
+    }
+}
 
 /**
  * Loads the default CSS stylesheet for the engine
@@ -145,6 +474,36 @@ function loadScript(url, onload) {
         script.onload = onload;
     }
     document.body.appendChild(script);
+}
+
+/**
+ * 运行时加载并转换外部 .ks 场景文件（跨文件 jump/call 用）。
+ * 使用 KSConverter.toInstructions 解析，返回纯指令数组；失败时返回空数组。
+ * Loads and converts an external .ks scenario at runtime (for cross-file jump/call).
+ * @param {string} file - 场景文件名（相对 scenarioPrefix）
+ * @returns {Promise<Array>} 指令数组
+ */
+async function loadExternalScenario(file) {
+    try {
+        const resp = await fetch(scenarioPrefix + file);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        if (typeof KSConverter === 'undefined') {
+            console.error('KSConverter not loaded; cannot parse external scenario:', file);
+            return [];
+        }
+        // 若该文件定义了宏（如 system/builder.ks），注册到全局宏表，
+        // 供后续场景（title_screen.ks 等）跨文件复用。
+        // Register this file's macros globally so later scenarios can reuse them.
+        if (typeof KSConverter.registerMacros === 'function') {
+            KSConverter.registerMacros(text);
+        }
+        const result = KSConverter.toInstructions(text);
+        return result.instructions || [];
+    } catch (e) {
+        console.error('loadExternalScenario failed:', file, e);
+        return [];
+    }
 }
 
 /**
@@ -543,6 +902,15 @@ function executeNext() {
         const ins = script[currentInstruction];
         executeInstruction(ins);
     } else {
+        // 脚本结束：若有调用栈（call 加载的子脚本），自动返回调用点。
+        // Script finished: if there's a call stack, auto-return to the caller.
+        if (callStack.length) {
+            const frame = callStack.pop();
+            script = frame.script;
+            currentInstruction = frame.index;
+            executeNext();
+            return;
+        }
         // Script has finished
         console.log('Script execution complete');
         nextIndicator.textContent = 'END';
@@ -599,7 +967,7 @@ function showStaticText(text, option) {
     el.style.opacity = '0';
     const animName = (inEffect === 'fadeInUp') ? 'fadeInUp'
         : (inEffect === 'slideUp') ? 'slideInUp'
-        : 'fadeIn';
+            : 'fadeIn';
     el.classList.add('text-fx', 'bg-transition', animName === 'fadeIn' ? 'fade-in' : (animName === 'fadeInUp' ? 'fade-in-up' : 'slide-up'));
     el.style.animationDuration = time + 'ms';
     // 用 requestAnimationFrame 触发动画
@@ -607,7 +975,7 @@ function showStaticText(text, option) {
 
     if (option.wait) {
         return new Promise((resolve) => {
-            el.addEventListener('animationend', () => resolve(el), { once: true });
+            el.addEventListener('animationend', () => resolve(el), {once: true});
         });
     }
     return el;
@@ -647,7 +1015,9 @@ function startKeyconfig() {
  * 清除所有由 button 指令（fix=true）创建的固定按钮。
  */
 function clearFix() {
-    fixedButtons.forEach(btn => { if (btn.parentNode) btn.parentNode.removeChild(btn); });
+    fixedButtons.forEach(btn => {
+        if (btn.parentNode) btn.parentNode.removeChild(btn);
+    });
     fixedButtons = [];
 }
 
@@ -665,8 +1035,11 @@ function hideAllCharacters(time, wait) {
         char.style.opacity = '0';
         if (wait) {
             promises.push(new Promise(resolve => {
-                const done = () => { resolve(); char.removeEventListener('transitionend', done); };
-                char.addEventListener('transitionend', done, { once: true });
+                const done = () => {
+                    resolve();
+                    char.removeEventListener('transitionend', done);
+                };
+                char.addEventListener('transitionend', done, {once: true});
                 setTimeout(resolve, (time || 500) + 200);
             }));
         }
@@ -689,11 +1062,9 @@ function evalCondition(cond) {
         if (/^-?\d+(\.\d+)?$/.test(token)) return parseFloat(token);    // 数字
         if (token === 'true') return true;
         if (token === 'false') return false;
-        if (token.startsWith('f.')) return getValue(token.slice(2));
-        if (token.startsWith('sf.')) {
-            try { if (typeof saveSystem !== 'undefined' && saveSystem.loadFlag) return saveSystem.loadFlag(token.slice(3)); } catch (e) {}
-            return undefined;
-        }
+        if (token.startsWith('sf.')) return window.sf ? window.sf[token.slice(3)] : undefined;
+        if (token.startsWith('tf.')) return window.tf ? window.tf[token.slice(3)] : undefined;
+        if (token.startsWith('f.')) return window.f ? window.f[token.slice(2)] : undefined;
         return getValue(token);
     };
 
@@ -711,12 +1082,18 @@ function evalCondition(cond) {
             const right = resolveVar(m[3]);
             const op = m[2];
             switch (op) {
-                case '==': return left == right;
-                case '!=': return left != right;
-                case '>=': return left >= right;
-                case '<=': return left <= right;
-                case '>': return left > right;
-                case '<': return left < right;
+                case '==':
+                    return left == right;
+                case '!=':
+                    return left != right;
+                case '>=':
+                    return left >= right;
+                case '<=':
+                    return left <= right;
+                case '>':
+                    return left > right;
+                case '<':
+                    return left < right;
             }
             return false;
         });
@@ -739,32 +1116,315 @@ function jumpToLabel(label) {
 }
 
 /**
- * 自定义图片按钮（对应 button 指令）
+ * 跳转到（可选跨文件的）标签。供 button/glink 点击回调使用。
+ * 有 file 时加载外部场景并跳转；无 file 时同文件跳转。
+ * Jumps to a label (optionally cross-file). Used by button/glink click callbacks.
+ * @param {string} file - 场景文件名（相对 scenarioPrefix），空串为同文件
+ * @param {string} label - 标签名（可空，空则从开头执行）
+ */
+function jumpToScenarioLabel(file, label) {
+    label = cleanLabelName(label);
+    if (!file) {
+        jumpToLabel(label);
+        return;
+    }
+    loadExternalScenario(file).then(newInstrs => {
+        script = newInstrs;
+        const ti = label ? script.findIndex(item => item.type === 'label' && item.name === label) : 0;
+        currentInstruction = ti !== -1 ? ti + 1 : 0;
+        executeNext();
+    }).catch(() => {
+        console.error('jumpToScenarioLabel failed:', file, label);
+    });
+}
+
+/**
+ * 睡眠（sleepgame）：暂停主流程，打开子场景（自定义页面）。
+ * 当前 {script, index} 压入 sleepStack，然后加载子场景并跳转。
+ * Suspends the main flow and opens a sub-scenario (custom page).
+ * @param {Object} opt - { file, label }
+ */
+function engineSleepGame(opt) {
+    opt = opt || {};
+    if (!opt.file) {
+        console.warn('sleepgame: missing file');
+        return;
+    }
+    sleepStack.push({ script: script, index: currentInstruction });
+    jumpToScenarioLabel(opt.file, opt.label || '');
+}
+
+/**
+ * 唤醒（awakegame）：关闭子场景，恢复主流程。
+ * Resumes the main flow after a sleepgame sub-scenario.
+ */
+function engineAwakeGame() {
+    if (sleepStack.length) {
+        const frame = sleepStack.pop();
+        script = frame.script;
+        currentInstruction = frame.index;
+        executeNext();
+    } else {
+        console.warn('awakegame: sleep stack empty');
+        currentInstruction++;
+        executeNext();
+    }
+}
+
+/**
+ * 跳转回标题场景（backtitle / menu 的 title 动作）。
+ * Jumps back to the title scenario.
+ */
+function backToTitle() {
+    jumpToScenarioLabel(titleScenarioFile, '');
+}
+
+/**
+ * 切换全屏（menu 的 fullscreen 动作）。
+ * Toggles fullscreen.
+ */
+function toggleFullscreen() {
+    if (document.fullscreenElement) {
+        document.exitFullscreen && document.exitFullscreen();
+    } else {
+        document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    }
+}
+
+/**
+ * 自定义图片按钮（对应 Tyrano button 指令）。
+ * 支持 folder / fix / hint / enterimg / activeimg / clickimg / visible。
+ * Custom image button (Tyrano button tag).
+ * @param {Object} ins - { options: {...} }
  */
 function createButton(ins) {
     const o = ins.options || {};
     const btn = document.createElement('img');
-    btn.src = o.graphic;
-    if (o.enterimg) {
-        btn.addEventListener('mouseenter', () => { btn.src = o.enterimg; });
-        btn.addEventListener('mouseleave', () => { btn.src = o.graphic; });
-    }
+    const baseUrl = resolveFolderUrl(o.graphic, o.folder);
+    const enterUrl = o.enterimg ? resolveFolderUrl(o.enterimg, o.folder) : '';
+    const activeUrl = o.activeimg ? resolveFolderUrl(o.activeimg, o.folder) : '';
+    const clickUrl = o.clickimg ? resolveFolderUrl(o.clickimg, o.folder) : '';
+
+    btn.src = baseUrl;
     btn.style.position = 'absolute';
-    btn.style.left = (o.x !== undefined ? o.x : 0) + 'px';
-    btn.style.top = (o.y !== undefined ? o.y : 0) + 'px';
-    if (o.width) btn.style.width = o.width + 'px';
-    if (o.height) btn.style.height = o.height + 'px';
+    btn.style.left = scaleCoord(o.x, true) + 'px';
+    btn.style.top = scaleCoord(o.y, false) + 'px';
+    if (o.width) btn.style.width = scaleCoord(o.width, true) + 'px';
+    if (o.height) btn.style.height = scaleCoord(o.height, false) + 'px';
     btn.style.cursor = 'pointer';
     btn.style.zIndex = '600';
-    if (o.fix) {
+
+    // hover 切换 / hover swap
+    if (enterUrl) {
+        btn.addEventListener('mouseenter', () => { btn.src = enterUrl; });
+        btn.addEventListener('mouseleave', () => { btn.src = baseUrl; });
+    }
+    // 按下 / 点击切换 / press & click swap
+    if (activeUrl) {
+        btn.addEventListener('mousedown', () => { btn.src = activeUrl; });
+        btn.addEventListener('mouseup', () => { btn.src = enterUrl || baseUrl; });
+    }
+    if (o.hint) { btn.title = o.hint; btn.alt = o.hint; }
+
+    // 固定按钮：clearfix 时一并移除 / fixed button: removed on clearfix
+    if (o.fix === true || o.fix === 'true') {
         btn.dataset.fix = 'true';
+        btn.classList.add('fix-layer');
         fixedButtons.push(btn);
     }
-    btn.addEventListener('click', () => {
-        if (o.target) jumpToLabel(o.target);
+    // 可见性 / visibility
+    if (o.visible === false || o.visible === 'false') btn.style.display = 'none';
+
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (clickUrl) { btn.src = clickUrl; }
+        handleButtonAction(o);
     });
-    document.body.appendChild(btn);
+    appendToLayer(btn, o.fix === true || o.fix === 'true' ? 'fix' : 'ui');
     return btn;
+}
+
+/**
+ * 处理按钮点击动作：优先 role（内置功能），否则跳转（跨文件/同文件）。
+ * Handles a button click: role (built-in) first, otherwise jump (cross/same file).
+ * @param {Object} o - button options
+ */
+function handleButtonAction(o) {
+    o = o || {};
+    // role 内置动作（Tyrano button role 语义）
+    if (o.role) {
+        switch (o.role) {
+            case 'sleepgame':
+                engineSleepGame({ file: o.storage, label: o.target });
+                return;
+            case 'save':
+                saveGame();
+                return;
+            case 'load':
+                loadGame();
+                return;
+            case 'title':
+                backToTitle();
+                return;
+            case 'menu':
+                if (typeof openSettings === 'function') openSettings();
+                return;
+            case 'backlog':
+                if (typeof showHistory === 'function') showHistory();
+                return;
+            case 'fullscreen':
+                toggleFullscreen();
+                return;
+            case 'skip':
+                gameState.skipMode = true;
+                return;
+            case 'auto':
+                gameState.skipMode = false;
+                return;
+            case 'window':
+                hideMessageWindow();
+                return;
+            case 'quicksave':
+                saveGame();
+                return;
+            case 'quickload':
+                loadGame();
+                return;
+            default:
+                // 未知 role 走默认跳转
+                break;
+        }
+    }
+    // 跳转：storage 存在则跨文件 jump，否则同文件 jump。
+    if (o.storage) {
+        jumpToScenarioLabel(o.storage, o.target || '');
+    } else if (o.target) {
+        jumpToLabel(cleanLabelName(o.target));
+    }
+}
+
+/**
+ * 图片 + 文字按钮（对应 Tyrano glink 指令）。
+ * 背景图 graphic + 叠加文字 text；hover 切换 enterimg；绝对定位 x/y。
+ * Image + text button (Tyrano glink tag).
+ * @param {Object} ins - { options: {...} }
+ */
+function createGlinkButton(ins) {
+    const o = ins.options || {};
+    const btn = document.createElement('div');
+    btn.className = 'glink-button';
+    const baseUrl = o.graphic ? resolveFolderUrl(o.graphic, 'image') : '';
+    const enterUrl = o.enterimg ? resolveFolderUrl(o.enterimg, 'image') : '';
+
+    btn.style.position = 'absolute';
+    btn.style.left = scaleCoord(o.x, true) + 'px';
+    btn.style.top = scaleCoord(o.y, false) + 'px';
+    btn.style.cursor = 'pointer';
+    btn.style.zIndex = '600';
+
+    // 背景图 / background image
+    if (baseUrl) {
+        btn.style.backgroundImage = 'url(' + baseUrl + ')';
+        btn.style.backgroundRepeat = 'no-repeat';
+        btn.style.backgroundPosition = 'center center';
+        btn.style.backgroundSize = '100% 100%';
+    }
+    // 尺寸 / size
+    if (o.width) btn.style.width = scaleCoord(o.width, true) + 'px';
+    if (o.height) btn.style.height = scaleCoord(o.height, false) + 'px';
+    // 文字样式 / text style
+    btn.textContent = o.text || '';
+    if (o.size !== undefined) btn.style.fontSize = scaleCoord(o.size, false) + 'px';
+    if (o.font_color) btn.style.color = convertColor(o.font_color);
+    if (o.bold === true || o.bold === 'true') btn.style.fontWeight = 'bold';
+
+    // hover 切换背景 / hover swap background
+    if (enterUrl) {
+        btn.addEventListener('mouseenter', () => { btn.style.backgroundImage = 'url(' + enterUrl + ')'; });
+        btn.addEventListener('mouseleave', () => { btn.style.backgroundImage = 'url(' + baseUrl + ')'; });
+    }
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // Tyrano glink 点击默认 cm 清屏（清除同层按钮）
+        // Tyrano glink click clears the layer by default (cm).
+        clearUiButtons();
+        // 复用统一的按钮动作分发（支持跨文件 jump 与 role）
+        handleButtonAction(o);
+    });
+    appendToLayer(btn, 'ui');
+    return btn;
+}
+
+/**
+ * 将按钮元素附加到指定层（fix 固定层或 ui 层）。
+ * Appends a button element to the fixed layer or UI layer.
+ */
+function appendToLayer(el, layerName) {
+    // 层容器 pointer-events:none 以便穿透，按钮自身恢复可点击
+    // Layer container is pointer-events:none (transparent); buttons opt back in.
+    el.style.pointerEvents = 'auto';
+    if (layerName === 'fix') {
+        const fixLayer = getOrCreateLayer('fix-layer');
+        fixLayer.appendChild(el);
+        return;
+    }
+    const uiLayer = getOrCreateLayer('ui-layer');
+    uiLayer.appendChild(el);
+}
+
+/**
+ * 获取或创建指定 id 的覆盖层容器（position absolute inset 0）。
+ * Gets or creates an overlay layer container by id.
+ */
+function getOrCreateLayer(id) {
+    let layer = document.getElementById(id);
+    if (!layer) {
+        layer = document.createElement('div');
+        layer.id = id;
+        layer.style.cssText = 'position:absolute;inset:0;z-index:800;pointer-events:none;';
+        const parent = document.querySelector('.content-div') || document.body;
+        parent.appendChild(layer);
+    }
+    return layer;
+}
+
+/**
+ * 解析 folder 参数对应的资源 URL（Tyrano button/glink 的 folder 语义）。
+ * Resolves a resource URL using Tyrano's folder semantics.
+ * @param {string} file - 文件名
+ * @param {string} folder - 目录名（image/fgimage/bgimage/sound/video）
+ */
+function resolveFolderUrl(file, folder) {
+    if (!file) return '';
+    if (/^https?:/.test(file)) return file;
+    folder = folder || 'image';
+    const map = {
+        image: ResourceConfig.imagePrefix,
+        fgimage: ResourceConfig.fgPrefix,
+        bgimage: ResourceConfig.bgPrefix,
+        sound: ResourceConfig.sndPrefix,
+        video: ResourceConfig.videoPrefix
+    };
+    const prefix = map[folder] || ((ResourceConfig.dataPrefix || './data/') + folder + '/');
+    return resolveResourceUrl(file, prefix);
+}
+
+/**
+ * 清理标签名（去 * 前缀），供按钮点击跳转使用。
+ * Cleans a label name (strips leading *).
+ */
+function cleanLabelName(label) {
+    if (!label) return '';
+    return String(label).replace(/^\*/, '');
+}
+
+/**
+ * 清除 UI 层所有非固定按钮（对应 Tyrano glink 点击后的 cm 清屏）。
+ * Clears all non-fixed buttons on the UI layer (Tyrano glink click -> cm).
+ */
+function clearUiButtons() {
+    const uiLayer = document.getElementById('ui-layer');
+    if (uiLayer) uiLayer.innerHTML = '';
 }
 
 /**
@@ -832,7 +1492,9 @@ function showInputModal(ins) {
         if (o.target) jumpToLabel(o.target);
     };
     ok.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submit();
+    });
 
     box.appendChild(label);
     box.appendChild(input);
@@ -849,7 +1511,10 @@ function unlockCG(id) {
     if (!id) return;
     gameState.cgUnlocked = gameState.cgUnlocked || {};
     gameState.cgUnlocked[id] = true;
-    try { if (typeof saveSystem !== 'undefined' && saveSystem.saveFlag) saveSystem.saveFlag('cg_unlocked', gameState.cgUnlocked); } catch (e) {}
+    try {
+        if (typeof saveSystem !== 'undefined' && saveSystem.saveFlag) saveSystem.saveFlag('cg_unlocked', gameState.cgUnlocked);
+    } catch (e) {
+    }
 }
 
 /**
@@ -895,7 +1560,9 @@ function openCGGallery() {
     const close = document.createElement('div');
     close.textContent = '关闭';
     close.style.cssText = 'color:#fff;font-size:18px;text-align:center;margin-top:20px;cursor:pointer;';
-    close.addEventListener('click', () => { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); });
+    close.addEventListener('click', () => {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    });
 
     overlay.appendChild(title);
     overlay.appendChild(grid);
@@ -922,6 +1589,7 @@ function startCGSlideshow(images) {
     overlay.appendChild(hint);
 
     let index = 0;
+
     function showNext() {
         if (index >= images.length) {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -931,6 +1599,7 @@ function startCGSlideshow(images) {
         hint.textContent = (index + 1) + ' / ' + images.length + '（点击切换）';
         index++;
     }
+
     overlay.addEventListener('click', showNext);
     document.body.appendChild(overlay);
     showNext();
@@ -946,11 +1615,21 @@ function executeInstruction(ins) {
             currentInstruction++;
             break;
 
+        case 'waitClick':
+            // 等待用户点击后推进（对应 Tyrano [s] 停止等待）
+            // Block until user click (Tyrano [s] stop-wait).
+            waitingForClick = true;
+            currentInstruction++;
+            break;
+
         case 'mtext': {
             // 静态文字（瞬时，可 wait 阻塞）
             const r = showStaticText(ins.text, ins.option || {});
             if (ins.option && ins.option.wait && r && typeof r.then === 'function') {
-                r.then(() => { currentInstruction++; executeNext(); });
+                r.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
             } else {
                 currentInstruction++;
                 executeNext();
@@ -1029,7 +1708,10 @@ function executeInstruction(ins) {
             // Show character at specified position (支持 wait 阻塞)
             const p = showCharacter(ins.name, ins.option || {});
             if (ins.option && ins.option.wait === true && p && typeof p.then === 'function') {
-                p.then(() => { currentInstruction++; executeNext(); });
+                p.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
             } else {
                 currentInstruction++;
                 executeNext();
@@ -1104,41 +1786,97 @@ function executeInstruction(ins) {
             executeNext();
             break;
 
-        case 'call':
-            // 调用外部脚本标签（保存返回点到调用栈，支持嵌套）
-            try {
-                if (typeof window !== 'undefined' && window.ve) {
-                    let stack = window.ve.getValue('__callStack');
-                    if (!Array.isArray(stack)) stack = [];
-                    stack.push(currentInstruction + 1);
-                    window.ve.setValue('__callStack', stack);
-                }
-            } catch (e) {}
-            jumpToLabel(ins.label);
-            break;
-
-        case 'return': {
-            // 从 call 返回调用点（使用调用栈，支持嵌套）
-            let ret = null;
-            try {
-                if (typeof window !== 'undefined' && window.ve) {
-                    let stack = window.ve.getValue('__callStack');
-                    if (Array.isArray(stack) && stack.length) {
-                        ret = stack.pop();
-                        window.ve.setValue('__callStack', stack);
+        case 'call': {
+            // 调用外部脚本标签（保存返回点，支持跨文件与嵌套）
+            // Call an external/same-file script label (keeps return point, cross-file + nested).
+            const targetLabel = ins.label;
+            if (ins.file) {
+                // 跨文件调用：加载外部场景并跳转
+                // Cross-file call: load the external scenario then jump.
+                loadExternalScenario(ins.file).then(newInstrs => {
+                    callStack.push({ script: script, index: currentInstruction + 1 });
+                    script = newInstrs;
+                    currentInstruction = script.findIndex(item => item.type === 'label' && item.name === targetLabel);
+                    if (currentInstruction === -1) {
+                        console.warn('call: label not found in external file:', ins.file, targetLabel);
+                        currentInstruction = 0;
+                    } else {
+                        currentInstruction++;
                     }
-                }
-            } catch (e) {}
-            if (ret !== null && ret !== undefined) {
-                currentInstruction = ret;
-                executeNext();
+                    executeNext();
+                });
             } else {
-                console.warn('return: call stack empty');
-                currentInstruction++;
-                executeNext();
+                callStack.push({ script: script, index: currentInstruction + 1 });
+                jumpToLabel(targetLabel);
             }
             break;
         }
+
+        case 'return': {
+            // 从 call 返回调用点（恢复脚本与指令指针，支持跨文件嵌套）
+            // Return from call (restore script + instruction pointer, cross-file nested).
+            if (callStack.length) {
+                const frame = callStack.pop();
+                script = frame.script;
+                currentInstruction = frame.index;
+            } else if (sleepStack.length) {
+                // 子场景（sleepgame 页面）脚本末尾：等价 awakegame 恢复主流程。
+                // Sub-scenario (sleepgame page) ended: resume the main flow.
+                const frame = sleepStack.pop();
+                script = frame.script;
+                currentInstruction = frame.index;
+            } else {
+                console.warn('return: call stack empty');
+                currentInstruction++;
+            }
+            executeNext();
+            break;
+        }
+
+        case 'sleepgame':
+            // 暂停主流程并打开子场景（自定义页面）
+            engineSleepGame({ file: ins.file, label: ins.label });
+            break;
+
+        case 'awakegame':
+            // 关闭子场景，恢复主流程
+            engineAwakeGame();
+            break;
+
+        case 'preload':
+            // 资源预加载（首屏 / 后台）
+            preload(ins.first || [], ins.rest || []);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showload':
+            loadGame();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showsave':
+            saveGame();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showmenu':
+            if (typeof openSettings === 'function') openSettings();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showhistory':
+            if (typeof showHistory === 'function') showHistory();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'backtitle':
+            backToTitle();
+            break;
 
         case 'effect':
             // Start visual effect
@@ -1176,15 +1914,30 @@ function executeInstruction(ins) {
             break;
 
         case 'jump':
-            // Jump to specified label
-            const targetIndex = script.findIndex(item => item.type === 'label' && item.name === ins.label);
-            if (targetIndex !== -1) {
-                currentInstruction = targetIndex + 1;
+            // 跳转到指定标签；ins.file 存在时为跨文件跳转（加载外部场景并替换脚本）
+            // Jump to a label; cross-file jump when ins.file is present (load external scenario).
+            if (ins.file) {
+                loadExternalScenario(ins.file).then(newInstrs => {
+                    script = newInstrs;
+                    const ti = script.findIndex(item => item.type === 'label' && item.name === ins.label);
+                    if (ti !== -1) {
+                        currentInstruction = ti + 1;
+                    } else {
+                        console.error('Label not found in external file:', ins.file, ins.label);
+                        currentInstruction = 0;
+                    }
+                    executeNext();
+                });
             } else {
-                console.error('Label not found:', ins.label);
-                currentInstruction++;
+                const targetIndex = script.findIndex(item => item.type === 'label' && item.name === ins.label);
+                if (targetIndex !== -1) {
+                    currentInstruction = targetIndex + 1;
+                } else {
+                    console.error('Label not found:', ins.label);
+                    currentInstruction++;
+                }
+                executeNext();
             }
-            executeNext();
             break;
 
         case 'setValue':
@@ -1272,9 +2025,12 @@ function executeInstruction(ins) {
             break;
 
         case 'video':
-            playVideo(ins.option || {});
-            currentInstruction++;
-            executeNext();
+            // 视频阻塞播放：结束后（或点击跳过）才继续脚本
+            // Blocking video: continue only after it ends (or is skipped).
+            playVideo(ins.option || {}, function () {
+                currentInstruction++;
+                executeNext();
+            });
             break;
 
         case 'stopVideo':
@@ -1350,8 +2106,10 @@ function executeInstruction(ins) {
 
         case 'eval':
             try {
-                // eslint-disable-next-line no-eval
-                (0, eval)(ins.code);
+                // 使用 Function 构造器，传入 sf / f / tf 作为参数（Tyrano 变量作用域）
+                // Function constructor with sf / f / tf in scope (Tyrano variable scopes).
+                const fn = new Function('sf', 'f', 'tf', ins.code);
+                fn(window.sf, window.f, window.tf);
             } catch (e) {
                 console.error('eval error:', e);
             }
@@ -1399,6 +2157,14 @@ function executeInstruction(ins) {
         // ---- Interaction: button / qte / input / cg (新增) ----
         case 'button':
             createButton(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'glink':
+            // 图片 + 文字按钮（Tyrano glink），累积显示，点击跳转
+            // Image + text button (Tyrano glink), accumulates, jumps on click.
+            createGlinkButton(ins);
             currentInstruction++;
             executeNext();
             break;
@@ -1461,7 +2227,10 @@ function executeInstruction(ins) {
         case 'hideAllCharacters': {
             const p = hideAllCharacters(ins.time, ins.wait);
             if (ins.wait && p && typeof p.then === 'function') {
-                p.then(() => { currentInstruction++; executeNext(); });
+                p.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
             } else {
                 currentInstruction++;
                 executeNext();
@@ -1777,221 +2546,6 @@ function toggleMute() {
 }
 
 /**
- * Displays the dialogue history panel
- */
-function showHistory() {
-    let panel = document.getElementById('history-panel');
-
-    if (!panel) {
-        // Create history panel if it doesn't exist
-        panel = document.createElement('div');
-        panel.id = 'history-panel';
-        panel.style.cssText = `
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 80%;
-            max-width: 800px;
-            height: 70%;
-            max-height: 600px;
-            background: rgba(15, 15, 25, 0.95);
-            backdrop-filter: blur(10px);
-            color: white;
-            z-index: 1000;
-            border-radius: 20px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.1);
-        `;
-
-        // Header with title and close button
-        const header = document.createElement('div');
-        header.style.cssText = `
-            padding: 20px 30px;
-            background: rgba(255,255,255,0.05);
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-shrink: 0;
-        `;
-
-        const title = document.createElement('h2');
-        title.textContent = 'Dialogue History';
-        title.style.cssText = `
-            margin: 0;
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: #ffaa00;
-        `;
-
-        const closeBtn = document.createElement('button');
-        closeBtn.id = 'history-close';
-        closeBtn.innerHTML = `
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-        `;
-        closeBtn.style.cssText = `
-            background: rgba(255,255,255,0.1);
-            border: none;
-            color: rgba(255,255,255,0.8);
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-        `;
-        closeBtn.onmouseenter = () => {
-            closeBtn.style.background = 'rgba(255,255,255,0.2)';
-            closeBtn.style.color = 'white';
-        };
-        closeBtn.onmouseleave = () => {
-            closeBtn.style.background = 'rgba(255,255,255,0.1)';
-            closeBtn.style.color = 'rgba(255,255,255,0.8)';
-        };
-        closeBtn.onclick = () => {
-            panel.style.display = 'none';
-        };
-
-        header.appendChild(title);
-        header.appendChild(closeBtn);
-        panel.appendChild(header);
-
-        // Content area
-        const content = document.createElement('div');
-        content.id = 'history-content';
-        content.style.cssText = `
-            padding: 20px 30px;
-            overflow-y: auto;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255,255,255,0.3) transparent;
-        `;
-        panel.appendChild(content);
-
-        document.body.appendChild(panel);
-    }
-
-    // Clear and repopulate history
-    const content = document.getElementById('history-content');
-    content.innerHTML = '';
-
-    if (gameState.history.length === 0) {
-        // Show empty state message
-        const emptyMsg = document.createElement('div');
-        emptyMsg.style.cssText = `
-            text-align: center;
-            padding: 40px;
-            color: rgba(255,255,255,0.5);
-            font-size: 1.1rem;
-        `;
-        emptyMsg.textContent = 'No dialogue history';
-        content.appendChild(emptyMsg);
-    } else {
-        // Display history entries
-        gameState.history.forEach((item, index) => {
-            const div = document.createElement('div');
-            div.style.cssText = `
-                background: rgba(255,255,255,0.05);
-                padding: 16px 20px;
-                border-radius: 12px;
-                border-left: 3px solid ${index === gameState.history.length - 1 ? '#ffaa00' : 'rgba(255,255,255,0.2)'};
-                transition: all 0.2s ease;
-            `;
-            div.onmouseenter = () => {
-                div.style.background = 'rgba(255,255,255,0.08)';
-            };
-            div.onmouseleave = () => {
-                div.style.background = 'rgba(255,255,255,0.05)';
-            };
-
-            const nameTag = document.createElement('div');
-            nameTag.style.cssText = `
-                font-size: 0.9rem;
-                color: #ffaa00;
-                font-weight: 600;
-                margin-bottom: 8px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-            `;
-            nameTag.textContent = item.name;
-
-            const textDiv = document.createElement('div');
-            textDiv.style.cssText = `
-                font-size: 1rem;
-                line-height: 1.6;
-                color: rgba(255,255,255,0.9);
-                white-space: pre-wrap;
-                word-wrap: break-word;
-            `;
-            textDiv.textContent = item.text;
-
-            div.appendChild(nameTag);
-            div.appendChild(textDiv);
-            content.appendChild(div);
-        });
-    }
-
-    // Scroll to bottom
-    content.scrollTop = content.scrollHeight;
-
-    panel.style.display = 'flex';
-}
-
-/**
- * Opens settings panel (placeholder)
- */
-function openSettings() {
-    // TODO: Implement settings panel
-    console.log('Settings not yet implemented');
-}
-
-/**
- * Saves current game state to localStorage
- */
-function saveGame() {
-    const saveData = {
-        currentLine: currentLine,
-        history: gameState.history
-    };
-    localStorage.setItem('valita_save', JSON.stringify(saveData));
-    console.log('Game saved');
-}
-
-/**
- * Loads game state from localStorage
- */
-function loadGame() {
-    const save = localStorage.getItem('valita_save');
-    if (save) {
-        const data = JSON.parse(save);
-        currentLine = data.currentLine;
-        gameState.history = data.history;
-
-        if (gameState.history.length > 0) {
-            const last = gameState.history[gameState.history.length - 1];
-            nameTag.textContent = last.name;
-            messageBox.textContent = last.text;
-            currentVoiceUrl = last.voice || '';
-        } else {
-            executeNext();
-        }
-        console.log('Game loaded');
-    }
-}
-
-/**
  * Quits the game (placeholder)
  */
 function quitGame() {
@@ -2013,6 +2567,7 @@ function loadBackground(url, method = 'fadeIn', time = 1000) {
         console.error("Background element not found. Run createContent() first");
         return;
     }
+    url = resolveResourceUrl(url, ResourceConfig.bgPrefix);
     bImg.src = url;
     // 多样化过渡：先移除旧动画类，强制回流后重新添加
     const classes = ['bg-transition', 'fade-in', 'fade-in-left', 'fade-in-up', 'crossfade', 'slide-left', 'slide-up', 'slide-right', 'slide-down'];
@@ -2022,9 +2577,9 @@ function loadBackground(url, method = 'fadeIn', time = 1000) {
     if (method && method !== 'none') {
         const methodClass = (method === 'fadeIn') ? 'fade-in'
             : (method === 'fadeInLeft') ? 'fade-in-left'
-            : (method === 'fadeInUp') ? 'fade-in-up'
-            : (method === 'crossfade') ? 'crossfade'
-            : method; // 允许自定义类名
+                : (method === 'fadeInUp') ? 'fade-in-up'
+                    : (method === 'crossfade') ? 'crossfade'
+                        : method; // 允许自定义类名
         bImg.style.animationDuration = time + 'ms';
         bImg.classList.add('bg-transition', methodClass);
     }
@@ -2037,6 +2592,7 @@ function loadBackground(url, method = 'fadeIn', time = 1000) {
 function loadNextBackground(url) {
     const bImg = document.getElementById("background2");
     if (bImg) {
+        url = resolveResourceUrl(url, ResourceConfig.bgPrefix);
         bImg.src = url;
     } else {
         console.error("Background element not found. Run createContent() first");
@@ -2071,6 +2627,8 @@ function switchBackgroundImage() {
 
 // ---- Mask (遮罩系统, 对应 mask / mask_off) ----------------------------------
 function showMask(color = '#000000', time = 1000, effect = 'fadeIn') {
+    // Tyrano 颜色格式 0xRRGGBB -> CSS #RRGGBB
+    color = convertColor(color);
     let mask = document.getElementById('mask-overlay');
     if (!mask) {
         mask = document.createElement('div');
@@ -2095,6 +2653,7 @@ function engineShowMask(color, option) {
     option = option || {};
     showMask(color, option.time !== undefined ? option.time : 1000, option.effect);
 }
+
 function engineHideMask(option) {
     option = option || {};
     hideMask(option.time !== undefined ? option.time : 1000);
@@ -2109,6 +2668,7 @@ function playBgMovie(url, options) {
     if (video) video.remove();
     video = document.createElement('video');
     video.id = 'bg-video';
+    url = resolveResourceUrl(url, ResourceConfig.videoPrefix);
     video.src = url;
     video.loop = options.loop || false;
     video.muted = (options.volume === undefined) ? true : false;
@@ -2128,7 +2688,8 @@ function playBgMovie(url, options) {
     // 音量渐变（volume 目标音量，0 表示静音）
     const targetVol = (options.volume !== undefined) ? options.volume : 0;
     video.volume = 0;
-    video.play().catch(() => {});
+    video.play().catch(() => {
+    });
     void video.offsetWidth;
     video.style.opacity = '1';
     if (targetVol > 0) {
@@ -2140,7 +2701,11 @@ function playBgMovie(url, options) {
         if (video._volInterval) clearInterval(video._volInterval);
         video._volInterval = setInterval(() => {
             cur += volStep;
-            if (cur >= targetVol) { cur = targetVol; clearInterval(video._volInterval); video._volInterval = null; }
+            if (cur >= targetVol) {
+                cur = targetVol;
+                clearInterval(video._volInterval);
+                video._volInterval = null;
+            }
             video.volume = cur;
         }, stepTime);
     }
@@ -2154,7 +2719,10 @@ function stopBgMovie(options) {
     if (duration > 0) {
         v.style.transition = 'opacity ' + duration + 'ms ease';
         v.style.opacity = '0';
-        if (v._volInterval) { clearInterval(v._volInterval); v._volInterval = null; }
+        if (v._volInterval) {
+            clearInterval(v._volInterval);
+            v._volInterval = null;
+        }
         // 音量渐降
         const startVol = v.volume || 0;
         const stepTime = 50;
@@ -2163,12 +2731,19 @@ function stopBgMovie(options) {
         let cur = startVol;
         v._volInterval = setInterval(() => {
             cur -= volStep;
-            if (cur <= 0) { clearInterval(v._volInterval); v._volInterval = null; }
-            else v.volume = cur;
+            if (cur <= 0) {
+                clearInterval(v._volInterval);
+                v._volInterval = null;
+            } else v.volume = cur;
         }, stepTime);
-        setTimeout(() => { if (v.parentNode) v.remove(); }, duration);
+        setTimeout(() => {
+            if (v.parentNode) v.remove();
+        }, duration);
     } else {
-        if (v._volInterval) { clearInterval(v._volInterval); v._volInterval = null; }
+        if (v._volInterval) {
+            clearInterval(v._volInterval);
+            v._volInterval = null;
+        }
         v.remove();
     }
 }
@@ -2368,7 +2943,9 @@ function fadeSwapElement(el, newSrc, time) {
     setTimeout(() => {
         el.src = newSrc;
         // 等新图加载后再淡入，避免闪烁
-        const fadeIn = () => { el.style.opacity = '1'; };
+        const fadeIn = () => {
+            el.style.opacity = '1';
+        };
         if (el.complete) {
             requestAnimationFrame(fadeIn);
         } else {
@@ -2403,6 +2980,7 @@ function showCharacter(name, option) {
     let bodyUrl = null;  // layered body layer
     let faceUrl = null;  // layered expression (face) layer
     let costume = null;  // active costume definition (layered only)
+    const fgPrefix = ResourceConfig.fgPrefix;   // 立绘资源前缀
     if (charInfo.layered) {
         costume = charInfo.costumes[charInfo.activeCostume];
         bodyUrl = costume.body;
@@ -2420,7 +2998,11 @@ function showCharacter(name, option) {
         }
     } else {
         const states = charInfo.states || charInfo;
-        imgUrl = states[statusName];
+        // Tyrano 的 chara_show/chara_mod 常直接带 storage 指定图片路径。
+        // storage 优先于 face 映射（states 查找）。
+        // Tyrano's chara_show/chara_mod often pass storage directly; storage
+        // takes precedence over face lookup.
+        imgUrl = option.storage || states[statusName] || states['default'];
         if (!imgUrl) {
             console.error(`showCharacter: Character "${name}" has no state "${statusName}"`);
             return;
@@ -2435,6 +3017,9 @@ function showCharacter(name, option) {
 
     const charId = 'char-' + name.replace(/\s+/g, '_');
     let charWrapper = document.getElementById(charId);
+    // 角色是否已在屏幕上（chara_mod 换图时保持位置）
+    // Whether the character is already on screen (keep position on chara_mod).
+    const wasShown = !!charWrapper;
 
     if (!charWrapper) {
         // Create wrapper element for positioning
@@ -2466,7 +3051,7 @@ function showCharacter(name, option) {
     }
 
     if (charInfo.layered) {
-        charWrapper.querySelector('.character-body').src = bodyUrl;
+        charWrapper.querySelector('.character-body').src = resolveResourceUrl(bodyUrl, fgPrefix);
         // Skin layer (optional body shading). May be a fixed URL or an
         // expression-keyed map with a "default" fallback.
         const skinImg = charWrapper.querySelector('.character-skin');
@@ -2474,7 +3059,7 @@ function showCharacter(name, option) {
         const skinUrl = resolveLayer(activeCostumeDef ? activeCostumeDef.skin : null, statusName);
         if (skinUrl) {
             skinImg.style.display = '';
-            skinImg.src = skinUrl;
+            skinImg.src = resolveResourceUrl(skinUrl, fgPrefix);
         } else {
             skinImg.style.display = 'none';
             skinImg.removeAttribute('src');
@@ -2483,9 +3068,9 @@ function showCharacter(name, option) {
         if (faceUrl) {
             faceImg.style.display = '';
             if (option.cross) {
-                fadeSwapElement(faceImg, faceUrl, option.time);
+                fadeSwapElement(faceImg, resolveResourceUrl(faceUrl, fgPrefix), option.time);
             } else {
-                faceImg.src = faceUrl;
+                faceImg.src = resolveResourceUrl(faceUrl, fgPrefix);
             }
         } else {
             faceImg.style.display = 'none';
@@ -2494,9 +3079,9 @@ function showCharacter(name, option) {
     } else {
         const charImg = charWrapper.querySelector('.character-img');
         if (option.cross) {
-            fadeSwapElement(charImg, imgUrl, option.time);
+            fadeSwapElement(charImg, resolveResourceUrl(imgUrl, fgPrefix), option.time);
         } else {
-            charImg.src = imgUrl;
+            charImg.src = resolveResourceUrl(imgUrl, fgPrefix);
         }
         charImg.alt = name + ' - ' + statusName;
     }
@@ -2507,7 +3092,11 @@ function showCharacter(name, option) {
     charWrapper.dataset.currentPosition = position;
 
     // Set positioning
-    if (position === 'left') {
+    // 若角色已在屏（chara_mod 换图）且未显式指定位置，保持当前位置不重置。
+    // Keep current position when already shown (chara_mod) without explicit position.
+    if (wasShown && !option.position && option.left === undefined && option.top === undefined) {
+        // 保持当前位置，跳过位置重置 / keep current position
+    } else if (position === 'left') {
         charWrapper.style.left = '10%';
         charWrapper.style.right = 'auto';
         charWrapper.style.transform = 'none';
@@ -2530,18 +3119,20 @@ function showCharacter(name, option) {
     charWrapper.style.opacity = '1';
 
     // 4.1 绝对定位 / 反射：left / top / width / height / reflect
+    // Tyrano 坐标基于设计分辨率，需缩放到当前窗口。
+    // Tyrano coords are design-resolution based; scale to the current window.
     if (option.left !== undefined) {
-        charWrapper.style.left = option.left;
+        charWrapper.style.left = scaleCoord(option.left, true) + 'px';
         charWrapper.style.right = 'auto';
         charWrapper.dataset.customLeft = option.left;
         charWrapper.dataset.initialPosition = 'custom';
     }
     if (option.top !== undefined) {
-        charWrapper.style.top = option.top;
+        charWrapper.style.top = scaleCoord(option.top, false) + 'px';
         charWrapper.dataset.customTop = option.top;
     }
-    if (option.width !== undefined) charWrapper.style.width = option.width;
-    if (option.height !== undefined) charWrapper.style.height = option.height;
+    if (option.width !== undefined) charWrapper.style.width = scaleCoord(option.width, true) + 'px';
+    if (option.height !== undefined) charWrapper.style.height = scaleCoord(option.height, false) + 'px';
     if (option.reflect) charWrapper.dataset.reflect = 'true';
     else if (option.reflect === false) charWrapper.dataset.reflect = 'false';
 
@@ -2555,8 +3146,8 @@ function showCharacter(name, option) {
         imgs.forEach(img => {
             if (img && !img.complete) {
                 pending.push(new Promise((resolve) => {
-                    img.addEventListener('load', resolve, { once: true });
-                    img.addEventListener('error', resolve, { once: true });
+                    img.addEventListener('load', resolve, {once: true});
+                    img.addEventListener('error', resolve, {once: true});
                     setTimeout(resolve, 5000);
                 }));
             }
@@ -2744,11 +3335,13 @@ function playBgm(url, options) {
     stopBgm();
     if (!url || gameState.isMuted) return;
 
+    url = resolveResourceUrl(url, ResourceConfig.bgmPrefix);
     const audio = new Audio(url);
     audio.loop = options.loop !== false;
-    const targetVol = (options.volume !== undefined) ? options.volume : gameState.bgmVolume;
+    let targetVol = (options.volume !== undefined) ? options.volume : gameState.bgmVolume;
+    if (targetVol > 1) targetVol = targetVol / 100;
     audio.volume = 0;
-    audio.play().catch(e => console.warn('BGM playback failed', e));
+    safePlay(audio);
     currentBgm = audio;
 
     // 淡入
@@ -2814,10 +3407,11 @@ function playVoice(url) {
     stopVoice();
     if (!url || gameState.isMuted) return;
 
+    url = resolveResourceUrl(url, ResourceConfig.voicePrefix);
     const audio = new Audio(url);
     audio.loop = false;
     audio.volume = gameState.voiceVolume;
-    audio.play().catch(e => console.warn('Voice playback failed', e));
+    safePlay(audio);
     currentVoice = audio;
 
     // Clean up when audio ends
@@ -2846,9 +3440,11 @@ function playSnd(url, options) {
     options = options || {};
     if (!url || gameState.isMuted) return;
 
+    url = resolveResourceUrl(url, ResourceConfig.sndPrefix);
     const audio = new Audio(url);
     audio.loop = options.loop === true;
-    const targetVol = (options.volume !== undefined) ? options.volume : gameState.sndVolume;
+    let targetVol = (options.volume !== undefined) ? options.volume : gameState.sndVolume;
+    if (targetVol > 1) targetVol = targetVol / 100;
 
     // SE 淡入
     if (options.fadein) {
@@ -2884,10 +3480,7 @@ function playSnd(url, options) {
         sndAudios.push(audio);
     }
 
-    audio.play().catch(e => {
-        console.warn('Sound effect playback failed', e);
-        removeSndAudio(audio);
-    });
+    safePlay(audio);
 
     // Remove from array when audio ends
     audio.addEventListener('ended', function () {
@@ -2965,7 +3558,10 @@ function stopSe(buf, options) {
     };
     sndAudios.forEach(stopAll);
     sndAudios.length = 0;
-    Object.keys(sndChannels).forEach(k => { stopAll(sndChannels[k]); delete sndChannels[k]; });
+    Object.keys(sndChannels).forEach(k => {
+        stopAll(sndChannels[k]);
+        delete sndChannels[k];
+    });
 }
 
 /**
@@ -3334,7 +3930,10 @@ function petalEffect(ctx, w, h, time, options) {
         p.y += p.speedY;
         p.x += p.speedX + Math.sin(p.sway) * 0.6;
         p.rot += p.rotSpeed;
-        if (p.y > h + 24) { p.y = -24; p.x = Math.random() * w; }
+        if (p.y > h + 24) {
+            p.y = -24;
+            p.x = Math.random() * w;
+        }
         if (p.x > w + 24) p.x = -24;
         if (p.x < -24) p.x = w + 24;
         ctx.save();
@@ -3374,7 +3973,10 @@ function snowEffect(ctx, w, h, time, options) {
         p.sway += 0.03;
         p.y += p.speedY;
         p.x += p.drift + Math.sin(p.sway) * 0.5;
-        if (p.y > h + 6) { p.y = -6; p.x = Math.random() * w; }
+        if (p.y > h + 6) {
+            p.y = -6;
+            p.x = Math.random() * w;
+        }
         if (p.x > w + 6) p.x = -6;
         if (p.x < -6) p.x = w + 6;
         ctx.beginPath();
@@ -3573,12 +4175,11 @@ let worldEl = null;                   // .world wrapper (for camera/lens)
 let lensTransform = {tx: 0, ty: 0, scale: 1, rot: 0};
 const charScaleMap = {};              // per-character scale overrides
 let screenLayerEl = null;             // 全屏页面/菜单容器（openScreen/closeScreen 使用）
-                                    // Full-screen page/menu container (used by openScreen/closeScreen)
+// Full-screen page/menu container (used by openScreen/closeScreen)
 let hudLayerEl = null;               // 常驻自定义 HUD 容器（setCustomUI 使用，独立于页面层）
-                                    // Persistent custom HUD container (used by setCustomUI, separate from the page layer)
+// Persistent custom HUD container (used by setCustomUI, separate from the page layer)
 const customUIElements = [];
 let videoOverlayEl = null;
-let videoCloseBtn = null;
 const preloadPromises = [];
 const engineBgMovableState = {movable: false, x: 0, y: 0};
 
@@ -3619,11 +4220,41 @@ function buildHudLayer() {
 }
 
 // ---- Variables & switches ---------------------------------------------------
+// Tyrano 变量作用域：sf（永久，持久化到 localStorage）、f（临时）、tf（临时）。
+// Tyrano variable scopes: sf (permanent, persisted), f (temporary), tf (temporary).
 function engineSetValue(k, v) {
+    if (typeof k === 'string' && k.startsWith('sf.')) {
+        const key = k.slice(3);
+        window.sf[key] = v;
+        try { localStorage.setItem('valita_sf', JSON.stringify(window.sf)); } catch (e) {}
+        return;
+    }
+    if (typeof k === 'string' && k.startsWith('tf.')) {
+        const key = k.slice(3);
+        window.tf[key] = v;
+        return;
+    }
+    if (typeof k === 'string' && k.startsWith('f.')) {
+        const key = k.slice(2);
+        window.f[key] = v;
+        return;
+    }
     variables[k] = v;
 }
 
 function getValue(k) {
+    if (typeof k === 'string' && k.startsWith('sf.')) {
+        const key = k.slice(3);
+        return window.sf ? window.sf[key] : undefined;
+    }
+    if (typeof k === 'string' && k.startsWith('tf.')) {
+        const key = k.slice(3);
+        return window.tf ? window.tf[key] : undefined;
+    }
+    if (typeof k === 'string' && k.startsWith('f.')) {
+        const key = k.slice(2);
+        return window.f ? window.f[key] : undefined;
+    }
     return variables[k];
 }
 
@@ -3757,8 +4388,14 @@ function engineMoveChar(name, option) {
             w.dataset.initialPosition = 'center';
         }
     }
-    if (option.x !== undefined) { w.style.left = option.x; w.dataset.customLeft = option.x; }
-    if (option.y !== undefined) { w.style.bottom = option.y; w.dataset.customTop = option.y; }
+    if (option.x !== undefined) {
+        w.style.left = option.x;
+        w.dataset.customLeft = option.x;
+    }
+    if (option.y !== undefined) {
+        w.style.bottom = option.y;
+        w.dataset.customTop = option.y;
+    }
     w.style.opacity = '1';
 
     // 若指定时间则执行缓动移动（left/top + 可选 width/height）
@@ -3816,6 +4453,7 @@ function moveCharWithEasing(name, option) {
                 resolve();
             }
         }
+
         requestAnimationFrame(animateStep);
     });
 }
@@ -3917,41 +4555,49 @@ function engineLensMoveBg(option) {
 }
 
 // ---- Video -----------------------------------------------------------------
-function playVideo(option) {
+function playVideo(option, onComplete) {
     option = option || {};
     if (!videoOverlayEl) {
         videoOverlayEl = document.createElement('video');
         videoOverlayEl.id = 'video-overlay';
         videoOverlayEl.className = 'video-overlay';
         videoOverlayEl.style.display = 'none';
+        videoOverlayEl.style.cursor = 'pointer';
         document.body.appendChild(videoOverlayEl);
     }
     const v = videoOverlayEl;
-    // 自动关闭：播放结束或加载失败时
-    v.onended = engineStopVideo;
+    let vol = option.volume !== undefined ? option.volume : 1
+    if (vol > 1) vol = vol / 100
+    v.volume = vol;
+
+    // 结束回调（结束/失败/点击跳过 只触发一次）
+    // Finish callback (end / error / click-to-skip, fired once).
+    let finished = false;
+    const finish = function () {
+        if (finished) return;
+        finished = true;
+        engineStopVideo();
+        if (typeof onComplete === 'function') onComplete();
+    };
+    v.onended = finish;
     v.onerror = function () {
         console.warn('Video failed to load, closing overlay');
-        engineStopVideo();
+        finish();
     };
-    v.src = option.url || '';
-    v.loop = !!option.loop;
-    v.controls = !!option.controls;
-    v.muted = option.muted ? true : (gameState.isMuted ? true : false);
-    v.style.display = 'block';
-    v.play().catch(function (e) {
-        console.warn('Video play failed:', e);
-    });
+    // 点击屏幕跳过视频（Tyrano movie skip）
+    // Click screen to skip the video (Tyrano movie skip).
+    v.onclick = function () {
+        if (option.skip !== false) finish();
+    };
 
-    // 手动关闭按钮
-    if (!videoCloseBtn) {
-        videoCloseBtn = document.createElement('button');
-        videoCloseBtn.textContent = '✕ 关闭';
-        videoCloseBtn.className = 'video-close-btn';
-        videoCloseBtn.style.display = 'none';
-        videoCloseBtn.addEventListener('click', engineStopVideo);
-        document.body.appendChild(videoCloseBtn);
-    }
-    videoCloseBtn.style.display = 'block';
+    v.src = resolveResourceUrl(option.url, ResourceConfig.videoPrefix);
+    v.loop = !!option.loop;
+    v.controls = false;
+    v.muted = option.muted ? true : (!!gameState.isMuted);
+    v.style.display = 'block';
+    // 静音回退：自动播放被拦截时先静音播放，用户交互后恢复音量
+    // Muted fallback: if autoplay is blocked, play muted then restore after gesture.
+    safePlay(v, true);
 }
 
 function engineStopVideo() {
@@ -3960,13 +4606,14 @@ function engineStopVideo() {
         videoOverlayEl.style.display = 'none';
         videoOverlayEl.onended = null;
         videoOverlayEl.onerror = null;
+        videoOverlayEl.onclick = null;
     }
-    if (videoCloseBtn) videoCloseBtn.style.display = 'none';
 }
 
 // ---- Preload ---------------------------------------------------------------
 function preloadAsset(url) {
     if (!url) return Promise.resolve();
+    url = resolveResourceUrl(url, ResourceConfig.imagePrefix);
     return new Promise(function (resolve) {
         const img = new Image();
         img.onload = function () {
@@ -3999,11 +4646,17 @@ function preload(first, rest) {
     rest = rest || [];
     const load = function (list) {
         return Promise.all((list || []).map(function (u) {
-            try { return preloadAsset(u); } catch (e) { return Promise.resolve(); }
+            try {
+                return preloadAsset(u);
+            } catch (e) {
+                return Promise.resolve();
+            }
         }));
     };
     const firstP = load(first);
-    firstP.then(function () { load(rest); });
+    firstP.then(function () {
+        load(rest);
+    });
     return firstP;
 }
 
@@ -4279,13 +4932,21 @@ window.ve = {
     fadeSwapElement: fadeSwapElement,
     mtext: (text, opt) => showStaticText(text, opt), ptext: (text, opt) => showStaticText(text, opt),
     clearText: clearStaticText,
-    returnCall: () => { /* 由 return 指令处理 */ },
+    returnCall: () => { /* 由 return 指令处理 */
+    },
     // ---- v3.0 新增 API ----
-    setCustomUI: engineSetCustomUI,
     startCGSlideshow: startCGSlideshow,
     hideMenuButton: hideMenuButton, showMenuButton: showMenuButton,
     stopKeyconfig: stopKeyconfig, startKeyconfig: startKeyconfig,
     clearFix: clearFix, fixedButtons: fixedButtons,
     hideAllCharacters: hideAllCharacters,
-    keyboardEnabled: () => keyboardEnabled
+    keyboardEnabled: () => keyboardEnabled,
+    // ---- Tyrano 兼容：按钮 / 等待点击 ----
+    button: (o) => createButton({ options: o || {} }),
+    glink: (o) => createGlinkButton({ options: o || {} }),
+    waitClick: () => { waitingForClick = true; },
+    // ---- Tyrano 兼容：睡眠/唤醒（自定义页面）与跨文件跳转 ----
+    sleepGame: engineSleepGame, awakeGame: engineAwakeGame,
+    jumpToScenarioLabel: jumpToScenarioLabel, handleButtonAction: handleButtonAction,
+    backToTitle: backToTitle, toggleFullscreen: toggleFullscreen,
 };
