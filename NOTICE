@@ -40,6 +40,29 @@ Note: This font file is included in the engine/font directory.
 
 ===========================================================================
 
+3. TyranoScript / TyranoBuilder (reference for compatibility)
+
+Valita Engine implements compatibility with the TyranoScript game engine
+(ティラノスクリプト) and its TyranoBuilder authoring tool. The tag semantics,
+scenario (.ks) parsing behavior, and parts of the animation/effect design in
+this engine's `ksConverter` compatibility layer and Tyrano-related runtime
+are based on publicly available behavior of TyranoScript.
+
+TyranoScript / TyranoBuilder:
+  Author: ShikemokuMK
+  Website: https://tyrano.jp
+  Copyright: (C) ShikemokuMK
+
+Important:
+- Valita Engine does NOT bundle or redistribute TyranoScript source code.
+- The `demo/` directory referenced by the compatibility tests is an external
+  test fixture and is not part of the Valita Engine distribution.
+- TyranoScript is a separate product with its own licensing terms. Users who
+  load `.ks` scenarios authored with TyranoScript/TyranoBuilder are responsible
+  for complying with the applicable license terms of those tools and assets.
+
+===========================================================================
+
 Additional Information
 
 - Apache License 2.0 applies to the Valita Engine source code

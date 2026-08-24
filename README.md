@@ -77,6 +77,24 @@ window.script = script;
 executeNext();
 ```
 
+### TyranoScript Compatibility
+
+Valita Engine ships a TyranoScript compatibility layer (`plugins/ksConverter.js`)
+that parses `.ks` scenario files and converts them into native Valita instructions.
+Loading a Tyrano-produced game entry point (e.g. `first.ks`) drives the standard
+Valita runtime.
+
+Currently supported:
+- Cross-file `call` / `jump` / `return` and macro expansion (including cross-file macros)
+- Dialogue (`#speaker`, text, `[p]`/`[l]`/`[r]`), character registration and swaps (`chara_new` / `chara_show` / `chara_mod` / `chara_move`)
+- Backgrounds (`bg` / `bgmovie` / `stop_bgmovie`), images and image layers (`image` / `freeimage`), masks (`mask` / `mask_off`)
+- Audio (`playbgm` / `stopbgm` / `fadeoutbgm` / `xchgbgm` / `playse` / `stopse` / `playvoice`)
+- Video (`movie` / `video`), custom pages via `sleepgame` / `awakegame`
+- Built-in menu actions (`showload` / `showsave` / `showmenu`, and button `role`)
+- Conditionals (`if` / `elsif` / `else` / `endif`), variables (`eval` / `iscript`, `&expr` runtime evaluation, `mp.*` macro params)
+
+See [NOTICE](NOTICE) for third-party attribution.
+
 ### Documentation
 
 - [API Documentation](#) - Complete API reference (Under Construction)
@@ -176,6 +194,23 @@ const script = build();
 window.script = script;
 executeNext();
 ```
+
+### TyranoScript 兼容性
+
+Valita Engine 内置 TyranoScript 兼容层（`plugins/ksConverter.js`），可将 `.ks`
+剧本文件解析并转换为原生 Valita 指令。加载 Tyrano 产出的游戏入口（如 `first.ks`）
+即可驱动标准 Valita 运行时。
+
+目前已支持：
+- 跨文件 `call` / `jump` / `return` 与宏展开（含跨文件宏）
+- 对话（`#说话人`、文本、`[p]`/`[l]`/`[r]`）、角色注册与切换（`chara_new` / `chara_show` / `chara_mod` / `chara_move`）
+- 背景（`bg` / `bgmovie` / `stop_bgmovie`）、图片与图层（`image` / `freeimage`）、遮罩（`mask` / `mask_off`）
+- 音频（`playbgm` / `stopbgm` / `fadeoutbgm` / `xchgbgm` / `playse` / `stopse` / `playvoice`）
+- 视频（`movie` / `video`）、通过 `sleepgame` / `awakegame` 实现的自定义页面
+- 内置菜单动作（`showload` / `showsave` / `showmenu` 与按钮 `role`）
+- 条件分支（`if` / `elsif` / `else` / `endif`）、变量（`eval` / `iscript`、`&expr` 运行时求值、`mp.*` 宏参数）
+
+第三方声明请参阅 [NOTICE](NOTICE)。
 
 ### 文档
 
