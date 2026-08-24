@@ -669,3 +669,183 @@ function jump(label) {
         label: label
     });
 }
+
+// =============================================================================
+// EXTENDED FEATURE API (additive)
+// These mirror the engine's window.ve surface. Buffering instructions are added
+// to the script so they execute in order during playback; read helpers query the
+// live state immediately.
+// =============================================================================
+
+/**
+ * Sets a user variable (executes during playback).
+ * @example setValue('affinity', 10);
+ */
+function setValue(key, value) {
+    __add({ type: 'setValue', key: key, value: value });
+}
+
+/**
+ * Reads a user variable from the live engine state.
+ * @example const a = getValue('affinity');
+ */
+function getValue(key) {
+    return (typeof window !== 'undefined' && window.ve) ? window.ve.getValue(key) : undefined;
+}
+
+/**
+ * Pushes a value into an array variable (live).
+ * @example pushValue('visited', 'school');
+ */
+function pushValue(key, value) {
+    if (typeof window !== 'undefined' && window.ve) window.ve.pushValue(key, value);
+    else console.warn('pushValue: engine not ready');
+}
+
+/**
+ * Sets an on/off switch (executes during playback).
+ * @example setSwitch('unlocked', true);
+ */
+function setSwitch(key, value) {
+    __add({ type: 'setSwitch', key: key, value: value });
+}
+
+/**
+ * Reads an on/off switch from the live engine state.
+ * @example if (getSwitch('unlocked')) { ... }
+ */
+function getSwitch(key) {
+    return (typeof window !== 'undefined' && window.ve) ? window.ve.getSwitch(key) : false;
+}
+
+/**
+ * Scales a character (1 = original size).
+ * @example setCharScale('Alice', 1.2);
+ */
+function setCharScale(name, scale) {
+    __add({ type: 'setCharScale', name: name, scale: scale });
+}
+
+/**
+ * Sets the global default scale for all characters.
+ * @example setGlobalCharScale(0.9);
+ */
+function setGlobalCharScale(scale) {
+    __add({ type: 'setGlobalCharScale', scale: scale });
+}
+
+/**
+ * Moves a character. `position` may be 'left'|'center'|'right'; `x`/`y` override
+ * with explicit values (e.g. '30%', '0px').
+ * @example moveChar('Alice', { position: 'left' });
+ * @example moveChar('Alice', { x: '25%', y: '10%' });
+ */
+function moveChar(name, option) {
+    __add({ type: 'moveChar', name: name, option: option || {} });
+}
+
+/**
+ * Resets a character's position/scale to its initial state.
+ * @example resetChar('Alice');
+ */
+function resetChar(name) {
+    __add({ type: 'resetChar', name: name });
+}
+
+/**
+ * Pans the background by pixels (camera-independent background movement).
+ * @example moveBg({ x: -40, y: 0 });
+ */
+function moveBg(option) {
+    __add({ type: 'moveBg', option: option || {} });
+}
+
+/**
+ * Enables/disables background dragging.
+ * @example bgMovable(true);
+ */
+function bgMovable(enabled) {
+    __add({ type: 'bgMovable', enabled: enabled });
+}
+
+/**
+ * Alias of moveBg — pans the active background (lens-style).
+ * @example lensMoveBg({ x: 30 });
+ */
+function lensMoveBg(option) {
+    __add({ type: 'lensMoveBg', option: option || {} });
+}
+
+/**
+ * Moves/zooms/rotates the camera (applied to the whole scene world).
+ * @example cameraMove({ x: 0, y: -20, scale: 1.1, rot: 2 });
+ */
+function cameraMove(option) {
+    __add({ type: 'cameraMove', option: option || {} });
+}
+
+/**
+ * Camera/lens control. Pass { reset: true } to clear, otherwise same as cameraMove.
+ * @example lens({ scale: 1.2 }); lens({ reset: true });
+ */
+function lens(option) {
+    __add({ type: 'lens', option: option || {} });
+}
+
+/**
+ * Plays a video overlay.
+ * @example video({ url: 'op.mp4', loop: true, muted: false });
+ */
+function video(option) {
+    __add({ type: 'video', option: option || {} });
+}
+
+/**
+ * Stops the video overlay.
+ * @example stopVideo();
+ */
+function stopVideo() {
+    __add({ type: 'stopVideo' });
+}
+
+/**
+ * Sets a custom HTML UI overlay (string of HTML).
+ * @example setCustomUI('<div class="hud">HP: 100</div>');
+ */
+function setCustomUI(html) {
+    __add({ type: 'setCustomUI', html: html });
+}
+
+/**
+ * Registers a custom screen/page builder (runs when opened).
+ * @example registerPage('map', () => { const d=document.createElement('div'); d.textContent='Map'; return d; });
+ */
+function registerPage(name, builder) {
+    if (typeof window !== 'undefined' && window.ve) window.ve.registerPage(name, builder);
+    else console.warn('registerPage: engine not ready');
+}
+
+/**
+ * Opens a registered custom screen.
+ * @example openScreen('map');
+ */
+function openScreen(name) {
+    __add({ type: 'openScreen', name: name });
+}
+
+/**
+ * Closes the custom screen.
+ * @example closeScreen();
+ */
+function closeScreen() {
+    __add({ type: 'closeScreen' });
+}
+
+/**
+ * Opens the settings panel immediately.
+ * @example openSettings();
+ */
+function openSettingsPanel() {
+    if (typeof window !== 'undefined' && window.ve) window.ve.openSettings();
+    else console.warn('openSettingsPanel: engine not ready');
+}

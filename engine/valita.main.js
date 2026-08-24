@@ -100,12 +100,19 @@ window.onload = () => {
     useDefaultUI();
     createContent();
     
+    // Initialize extended features (window-based rendering, no ratio scaling)
+    initExtendedFeatures();
+    
     // Load localization
     loadLanguage();
     
-    // Load script generator and user scripts
-    loadScript("engine/scriptGen.js");
-    loadScript("userscripts/main.js");
+    // Load script generator first, then the user script. The user script calls
+    // scriptGen helpers (e.g. reset()) at the very top, so scriptGen.js must be
+    // fully executed before userscripts/main.js runs. Chaining via onload
+    // guarantees this ordering regardless of download speed.
+    loadScript("engine/scriptGen.js", function () {
+        loadScript("userscripts/main.js");
+    });
     
     // Initialize visual effects engine
     EffectEngine.init(document.getElementById('effect-canvas'));
@@ -125,11 +132,15 @@ function useDefaultUI() {
 /**
  * Dynamically loads a JavaScript file
  * @param {string} url - URL of the script to load
+ * @param {function} [onload] - Optional callback fired once the script has loaded
  */
-function loadScript(url) {
+function loadScript(url, onload) {
     const script = document.createElement("script");
     script.type = "text/javascript";
     script.src = url;
+    if (typeof onload === "function") {
+        script.onload = onload;
+    }
     document.body.appendChild(script);
 }
 
@@ -199,8 +210,8 @@ function showSayLine(name, text, voiceUrl) {
             // Add next character
             messageBox.textContent += fullMessage[index];
             index++;
-            // Schedule next character (50ms delay)
-            typingTimer = setTimeout(typeNextChar, 50);
+            // Schedule next character (delay configurable via settings panel)
+            typingTimer = setTimeout(typeNextChar, (typeof config !== 'undefined' && config.typeSpeed) ? config.typeSpeed : 50);
         } else {
             // Typing complete
             isTyping = false;
@@ -364,27 +375,34 @@ function createContent() {
     content.classList.add("content-div");
     document.body.appendChild(content);
     
+    // World wrapper holds backgrounds + characters + effect canvas. It fills the
+    // content area so the scene always renders at the window size and adapts
+    // automatically on resize. Camera/lens effects are applied to this wrapper.
+    const world = document.createElement("div");
+    world.className = "world";
+    content.appendChild(world);
+    
     // Background layers (double buffering for smooth transitions)
     const background1 = document.createElement("img");
     background1.id = "background";
     background1.classList.add("background", "active");
-    content.appendChild(background1);
+    world.appendChild(background1);
     
     const background2 = document.createElement("img");
     background2.id = "background2";
     background2.classList.add("background");
-    content.appendChild(background2);
+    world.appendChild(background2);
     
     // Character container
     const charactersDiv = document.createElement("div");
     charactersDiv.classList.add("characters");
-    content.appendChild(charactersDiv);
+    world.appendChild(charactersDiv);
     
     // Visual effects canvas
     const effectCanvas = document.createElement("canvas");
     effectCanvas.id = "effect-canvas";
     effectCanvas.classList.add("effect-layer");
-    content.appendChild(effectCanvas);
+    world.appendChild(effectCanvas);
     
     // Dialogue box
     const dialog = document.createElement("div");
@@ -481,10 +499,14 @@ function createContent() {
         doNext();
     });
     
-    // Handle window resize for canvas
+    // Handle window resize. The scene is rendered directly at the window size
+    // (no ratio scaling), so we just keep the effect canvas matched to the window
+    // and re-apply any camera / background transforms for consistency.
     window.addEventListener('resize', () => {
         effectCanvas.width = content.clientWidth;
         effectCanvas.height = content.clientHeight;
+        if (typeof applyCamera === 'function') applyCamera();
+        if (typeof applyBgTransform === 'function') applyBgTransform();
     });
     
     // Initial canvas size
@@ -697,6 +719,112 @@ function executeInstruction(ins) {
             executeNext();
             break;
             
+        case 'setValue':
+            setValue(ins.key, ins.value);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setSwitch':
+            setSwitch(ins.key, ins.value);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'moveChar':
+            moveChar(ins.name, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setCharScale':
+            setCharScale(ins.name, ins.scale);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setGlobalCharScale':
+            setGlobalCharScale(ins.scale);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'resetChar':
+            resetChar(ins.name);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'moveBg':
+            moveBg(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bgMovable':
+            bgMovable(ins.enabled);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'lensMoveBg':
+            moveBg(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'cameraMove':
+            cameraMove(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'lens':
+            if (ins.option && ins.option.reset) {
+                lensReset();
+            } else {
+                cameraMove(ins.option || {});
+            }
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'video':
+            playVideo(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopVideo':
+            stopVideo();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setCustomUI':
+            setCustomUI(ins.html);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'openScreen':
+            openScreen(ins.name);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'closeScreen':
+            closeScreen();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'registerPage':
+            registerPage(ins.name, ins.builder);
+            currentInstruction++;
+            executeNext();
+            break;
+
         default:
             console.warn('Unknown instruction type:', ins.type);
             currentInstruction++;
@@ -2262,3 +2390,409 @@ function startGame() {
     // Start script execution
     executeNext();
 }
+
+// =============================================================================
+// EXTENDED FEATURES (additive)
+// Renders directly at the window size (no ratio scaling). The scene fills the
+// visible window and adapts automatically on resize via the percentage-based
+// layout plus the resize handler in createContent().
+// =============================================================================
+
+// ---- Runtime configuration (no design-space scaling) -----------------------
+const config = {
+    orientation: 'landscape',
+    typeSpeed: 50,            // typewriter delay in ms (configurable in settings)
+    skipUnread: false,
+    globalCharScale: 1.0      // default per-character scale multiplier
+};
+
+// ---- Extended runtime state -------------------------------------------------
+const variables = {};                 // user-defined variables
+const switchesState = {};             // user-defined on/off switches
+let worldEl = null;                   // .world wrapper (for camera/lens)
+let lensTransform = { tx: 0, ty: 0, scale: 1, rot: 0 };
+const charScaleMap = {};              // per-character scale overrides
+let screenLayerEl = null;             // overlay container for custom screens
+const customUIElements = [];
+let videoOverlayEl = null;
+const preloadPromises = [];
+const bgMovableState = { movable: false, x: 0, y: 0 };
+
+// ---- Initialization ---------------------------------------------------------
+function initExtendedFeatures() {
+    buildScreenLayer();
+    worldEl = document.querySelector('.world');
+    applyCamera();
+    applyBgTransform();
+}
+
+function buildScreenLayer() {
+    if (screenLayerEl) return screenLayerEl;
+    screenLayerEl = document.createElement('div');
+    screenLayerEl.id = 'screen-layer';
+    screenLayerEl.className = 'screen-layer';
+    screenLayerEl.style.display = 'none';
+    document.body.appendChild(screenLayerEl);
+    return screenLayerEl;
+}
+
+// ---- Variables & switches ---------------------------------------------------
+function setValue(k, v) { variables[k] = v; }
+function getValue(k) { return variables[k]; }
+function pushValue(k, v) { if (!Array.isArray(variables[k])) variables[k] = []; variables[k].push(v); }
+function setSwitch(k, v) { switchesState[k] = !!v; }
+function getSwitch(k) { return !!switchesState[k]; }
+
+// ---- Character scale / move / reset ----------------------------------------
+function applyCharScale(charName) {
+    if (!charName) return;
+    const w = document.getElementById('char-' + charName.replace(/\s+/g, '_'));
+    if (!w) return;
+    const scale = (charScaleMap[charName] !== undefined) ? charScaleMap[charName] : config.globalCharScale;
+    const inner = w.querySelector('.character-sprite') || w.querySelector('.character-img');
+    if (inner) inner.style.transform = 'scale(' + scale + ')';
+}
+function setCharScale(name, scale) {
+    charScaleMap[name] = scale;
+    applyCharScale(name);
+}
+function setGlobalCharScale(scale) {
+    if (scale === undefined) return;
+    config.globalCharScale = scale;
+    document.querySelectorAll('.character').forEach(function (w) {
+        applyCharScale(w.dataset.characterName);
+    });
+}
+function resetCharacterTransform(w) {
+    if (!w) return;
+    const pos = w.dataset.initialPosition || 'center';
+    if (pos === 'left') {
+        w.style.left = w.dataset.initialLeft || '10%';
+        w.style.right = 'auto';
+        w.style.transform = 'none';
+    } else if (pos === 'right') {
+        w.style.right = w.dataset.initialRight || '10%';
+        w.style.left = 'auto';
+        w.style.transform = 'none';
+    } else {
+        w.style.left = '50%';
+        w.style.right = 'auto';
+        w.style.transform = 'translateX(-50%)';
+    }
+    w.style.bottom = '0';
+    w.style.opacity = '1';
+}
+function resetChar(name) {
+    charScaleMap[name] = config.globalCharScale;
+    const w = document.getElementById('char-' + name.replace(/\s+/g, '_'));
+    resetCharacterTransform(w);
+    applyCharScale(name);
+}
+function moveChar(name, option) {
+    option = option || {};
+    const w = document.getElementById('char-' + name.replace(/\s+/g, '_'));
+    if (!w) return;
+    if (option.position) {
+        if (option.position === 'left') {
+            w.style.left = '10%'; w.style.right = 'auto'; w.style.transform = 'none';
+            w.dataset.initialPosition = 'left'; w.dataset.initialLeft = '10%';
+        } else if (option.position === 'right') {
+            w.style.right = '10%'; w.style.left = 'auto'; w.style.transform = 'none';
+            w.dataset.initialPosition = 'right'; w.dataset.initialRight = '10%';
+        } else {
+            w.style.left = '50%'; w.style.right = 'auto'; w.style.transform = 'translateX(-50%)';
+            w.dataset.initialPosition = 'center';
+        }
+    }
+    if (option.x !== undefined) w.style.left = option.x;
+    if (option.y !== undefined) w.style.bottom = option.y;
+    w.style.opacity = '1';
+}
+
+// ---- Camera / lens (applied to .world) -------------------------------------
+function applyCamera() {
+    if (!worldEl) worldEl = document.querySelector('.world');
+    if (!worldEl) return;
+    const t = lensTransform;
+    worldEl.style.transformOrigin = 'center center';
+    worldEl.style.transform = 'translate(' + t.tx + 'px,' + t.ty + 'px) scale(' + t.scale + ') rotate(' + t.rot + 'deg)';
+}
+function cameraMove(option) {
+    option = option || {};
+    if (option.x !== undefined) lensTransform.tx = option.x;
+    if (option.y !== undefined) lensTransform.ty = option.y;
+    if (option.scale !== undefined) lensTransform.scale = option.scale;
+    if (option.rot !== undefined) lensTransform.rot = option.rot;
+    applyCamera();
+}
+function lensReset() {
+    lensTransform = { tx: 0, ty: 0, scale: 1, rot: 0 };
+    applyCamera();
+}
+
+// ---- Movable background -----------------------------------------------------
+function applyBgTransform() {
+    ['background', 'background2'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.style.transform = 'translate(' + bgMovableState.x + 'px,' + bgMovableState.y + 'px)';
+    });
+}
+function moveBg(option) {
+    option = option || {};
+    if (option.x !== undefined) bgMovableState.x = option.x;
+    if (option.y !== undefined) bgMovableState.y = option.y;
+    applyBgTransform();
+}
+function bgMovable(enabled) { bgMovableState.movable = !!enabled; applyBgTransform(); }
+function lensMoveBg(option) { moveBg(option); }
+
+// ---- Video -----------------------------------------------------------------
+function playVideo(option) {
+    option = option || {};
+    if (!videoOverlayEl) {
+        videoOverlayEl = document.createElement('video');
+        videoOverlayEl.id = 'video-overlay';
+        videoOverlayEl.className = 'video-overlay';
+        videoOverlayEl.style.display = 'none';
+        document.body.appendChild(videoOverlayEl);
+    }
+    const v = videoOverlayEl;
+    v.src = option.url || '';
+    v.loop = !!option.loop;
+    v.controls = !!option.controls;
+    v.muted = option.muted ? true : (gameState.isMuted ? true : false);
+    v.style.display = 'block';
+    v.play().catch(function (e) { console.warn('Video play failed:', e); });
+}
+function stopVideo() {
+    if (videoOverlayEl) { videoOverlayEl.pause(); videoOverlayEl.style.display = 'none'; }
+}
+
+// ---- Preload ---------------------------------------------------------------
+function preloadAsset(url) {
+    if (!url) return Promise.resolve();
+    return new Promise(function (resolve) {
+        const img = new Image();
+        img.onload = function () { resolve(url); };
+        img.onerror = function () { resolve(url); };
+        img.src = url;
+    });
+}
+function startPreload(urls) {
+    if (!Array.isArray(urls)) return;
+    urls.forEach(function (u) { preloadPromises.push(preloadAsset(u)); });
+}
+
+// ---- Custom UI / screens / pages -------------------------------------------
+function setCustomUI(html) {
+    buildScreenLayer();
+    if (typeof html === 'string') {
+        screenLayerEl.innerHTML = html;
+    } else if (html && html.nodeType) {
+        screenLayerEl.innerHTML = '';
+        screenLayerEl.appendChild(html);
+    }
+    screenLayerEl.style.display = 'block';
+}
+function registerPage(name, builder) {
+    if (!window.__vePages) window.__vePages = {};
+    window.__vePages[name] = builder;
+}
+function openScreen(name) {
+    buildScreenLayer();
+    screenLayerEl.innerHTML = '';
+    const builder = window.__vePages && window.__vePages[name];
+    if (typeof builder === 'function') {
+        const el = builder();
+        if (el) screenLayerEl.appendChild(el);
+    } else {
+        const ph = document.createElement('div');
+        ph.className = 'custom-screen';
+        ph.textContent = String(name);
+        screenLayerEl.appendChild(ph);
+    }
+    screenLayerEl.style.display = 'block';
+}
+function closeScreen() { if (screenLayerEl) screenLayerEl.style.display = 'none'; }
+function isScreenOpen() { return !!(screenLayerEl && screenLayerEl.style.display !== 'none'); }
+
+// ---- History rewind + voice replay -----------------------------------------
+function playVoiceUrl(url) {
+    if (url && !gameState.isMuted) playVoice(url);
+}
+function rewindToHistory(index) {
+    if (index < 0 || index >= gameState.history.length) return;
+    const item = gameState.history[index];
+    updateNameTag(item.name);
+    messageBox.textContent = item.text;
+    fullMessage = item.text;
+    currentVoiceUrl = item.voice || '';
+    stopVoice();
+    if (currentVoiceUrl && !gameState.isMuted) playVoice(currentVoiceUrl);
+    if (item.scene) applyScene(item.scene);
+    gameState.historyIndex = index;
+    isTyping = false;
+    if (typingTimer) { clearTimeout(typingTimer); typingTimer = null; }
+    waitingForClick = true;
+    nextIndicator.textContent = '▼';
+    nextIndicator.style.opacity = '1';
+    const panel = document.getElementById('history-panel');
+    if (panel) panel.style.display = 'none';
+}
+
+// ---- Settings panel (enhanced) ---------------------------------------------
+function openSettings() {
+    let panel = document.getElementById('settings-panel');
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'settings-panel';
+        panel.className = 'settings-panel';
+        panel.innerHTML =
+            '<div class="settings-box">' +
+                '<h2 class="settings-title">设置</h2>' +
+                '<label class="settings-row">BGM 音量 <input type="range" min="0" max="100" id="set-bgm" value="' + Math.round((gameState.bgmVolume !== undefined ? gameState.bgmVolume : 0.8) * 100) + '"></label>' +
+                '<label class="settings-row">音效 音量 <input type="range" min="0" max="100" id="set-se" value="' + Math.round((gameState.sndVolume !== undefined ? gameState.sndVolume : 0.6) * 100) + '"></label>' +
+                '<label class="settings-row">语音 音量 <input type="range" min="0" max="100" id="set-voice" value="' + Math.round((gameState.voiceVolume !== undefined ? gameState.voiceVolume : 1.0) * 100) + '"></label>' +
+                '<label class="settings-row">文字 速度 <input type="range" min="0" max="100" id="set-speed" value="' + config.typeSpeed + '"></label>' +
+                '<label class="settings-row"><span>静音</span> <input type="checkbox" id="set-mute"' + (gameState.isMuted ? ' checked' : '') + '></label>' +
+                '<label class="settings-row"><span>跳过未读</span> <input type="checkbox" id="set-skip"' + (config.skipUnread ? ' checked' : '') + '></label>' +
+                '<button class="settings-close" id="set-close">关闭</button>' +
+            '</div>';
+        document.body.appendChild(panel);
+
+        const bgm = panel.querySelector('#set-bgm');
+        const se = panel.querySelector('#set-se');
+        const voice = panel.querySelector('#set-voice');
+        const speed = panel.querySelector('#set-speed');
+        const mute = panel.querySelector('#set-mute');
+        const skip = panel.querySelector('#set-skip');
+
+        bgm.addEventListener('input', function () { gameState.bgmVolume = bgm.value / 100; });
+        se.addEventListener('input', function () { gameState.sndVolume = se.value / 100; });
+        voice.addEventListener('input', function () { gameState.voiceVolume = voice.value / 100; });
+        speed.addEventListener('input', function () { config.typeSpeed = parseInt(speed.value, 10); });
+        mute.addEventListener('change', function () {
+            gameState.isMuted = mute.checked;
+            if (gameState.isMuted) { stopVoice(); stopBgm(); }
+        });
+        skip.addEventListener('change', function () { config.skipUnread = skip.checked; });
+
+        panel.querySelector('#set-close').addEventListener('click', function () { panel.style.display = 'none'; });
+        panel.addEventListener('click', function (e) { if (e.target === panel) panel.style.display = 'none'; });
+    }
+    panel.style.display = 'flex';
+}
+
+// ---- History panel (enhanced with rewind + voice) --------------------------
+function showHistory() {
+    let panel = document.getElementById('history-panel');
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'history-panel';
+        panel.className = 'history-panel';
+        document.body.appendChild(panel);
+    }
+    panel.innerHTML = '';
+
+    const title = document.createElement('div');
+    title.className = 'history-title';
+    title.textContent = 'History';
+    panel.appendChild(title);
+
+    gameState.history.forEach(function (item, index) {
+        const entry = document.createElement('div');
+        entry.className = 'history-entry';
+        entry.style.cursor = 'pointer';
+
+        const time = document.createElement('span');
+        time.className = 'history-time';
+        time.textContent = new Date().toLocaleTimeString();
+
+        const name = document.createElement('span');
+        name.className = 'history-name';
+        name.textContent = item.name || '';
+
+        const text = document.createElement('span');
+        text.className = 'history-text';
+        text.textContent = item.text || '';
+
+        entry.appendChild(time);
+        entry.appendChild(name);
+        entry.appendChild(text);
+
+        if (item.voice) {
+            const vbtn = document.createElement('button');
+            vbtn.className = 'history-voice-btn';
+            vbtn.textContent = '🔊';
+            vbtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                playVoiceUrl(item.voice);
+            });
+            entry.appendChild(vbtn);
+        }
+
+        entry.addEventListener('click', function () { rewindToHistory(index); });
+        panel.appendChild(entry);
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'history-close';
+    closeBtn.textContent = 'Close';
+    closeBtn.addEventListener('click', function () { panel.style.display = 'none'; });
+    panel.appendChild(closeBtn);
+
+    panel.style.display = 'block';
+}
+
+// ---- Save / load (persist variables & switches) ----------------------------
+function saveGame() {
+    const saveData = {
+        currentLine: currentLine,
+        history: gameState.history,
+        variables: variables,
+        switches: switchesState
+    };
+    localStorage.setItem('valita_save', JSON.stringify(saveData));
+    console.log('Game saved');
+}
+function loadGame() {
+    const saveData = localStorage.getItem('valita_save');
+    if (!saveData) {
+        console.log('No save data found');
+        return;
+    }
+    try {
+        const data = JSON.parse(saveData);
+        currentLine = data.currentLine;
+        gameState.history = data.history || [];
+        if (data.variables) Object.assign(variables, data.variables);
+        if (data.switches) Object.assign(switchesState, data.switches);
+        if (gameState.history.length > 0) {
+            const lastEntry = gameState.history[gameState.history.length - 1];
+            if (nameTag) nameTag.textContent = lastEntry.name;
+            if (messageBox) messageBox.textContent = lastEntry.text;
+        }
+        console.log('Game loaded');
+    } catch (e) {
+        console.error('Failed to load game:', e);
+    }
+}
+
+// ---- Public API -------------------------------------------------------------
+window.ve = {
+    config: config,
+    setValue: setValue, getValue: getValue, pushValue: pushValue,
+    setSwitch: setSwitch, getSwitch: getSwitch,
+    setCharScale: setCharScale, setGlobalCharScale: setGlobalCharScale,
+    moveChar: moveChar, resetChar: resetChar,
+    cameraMove: cameraMove, lensReset: lensReset,
+    moveBg: moveBg, bgMovable: bgMovable, lensMoveBg: lensMoveBg,
+    playVideo: playVideo, stopVideo: stopVideo,
+    preloadAsset: preloadAsset, startPreload: startPreload,
+    setCustomUI: setCustomUI, registerPage: registerPage,
+    openScreen: openScreen, closeScreen: closeScreen, isScreenOpen: isScreenOpen,
+    openSettings: openSettings, showHistory: showHistory,
+    rewindToHistory: rewindToHistory, replayVoice: replayVoice,
+    saveGame: saveGame, loadGame: loadGame,
+    applyCamera: applyCamera, applyBgTransform: applyBgTransform
+};

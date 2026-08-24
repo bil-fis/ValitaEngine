@@ -743,3 +743,157 @@ button:focus {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* =============================================================================
+   EXTENDED FEATURES - WINDOW-SPACE RENDERING (additive)
+   The engine renders directly at the window size (no ratio scaling). The .world
+   wrapper fills the content area so the scene always matches the viewport and
+   adapts automatically when the window is resized.
+   ============================================================================= */
+
+/**
+ * World wrapper: holds backgrounds + characters + effect canvas.
+ * Used for optional camera/lens transforms triggered by the script.
+ * It fills the content area, so its children keep their percentage layout.
+ */
+.world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: center center;
+    will-change: transform;
+}
+
+/**
+ * Background layers may be transformed (panned) by the engine.
+ */
+.background,
+.background.active {
+    will-change: transform;
+}
+
+/* =============================================================================
+   CUSTOM SCREEN / UI OVERLAY
+   ============================================================================= */
+
+/**
+ * Full-screen overlay container for custom screens / UI.
+ * The layer itself is transparent to clicks; children opt back in.
+ */
+.screen-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 500;
+    pointer-events: none;
+    display: none;
+}
+
+.custom-screen,
+.custom-ui {
+    pointer-events: auto;
+}
+
+/* =============================================================================
+   VIDEO OVERLAY
+   ============================================================================= */
+
+.video-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    z-index: 600;
+    display: none;
+}
+
+/* =============================================================================
+   SETTINGS PANEL
+   ============================================================================= */
+
+.settings-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(6px);
+}
+
+.settings-box {
+    background: rgba(20, 20, 35, 0.92);
+    color: #fff;
+    border: 1px solid rgba(255, 170, 0, 0.4);
+    border-radius: 16px;
+    padding: 24px 28px;
+    width: 320px;
+    max-width: 90%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-family: 'HarmonyOS Sans', sans-serif;
+}
+
+.settings-title {
+    margin: 0 0 4px 0;
+    text-align: center;
+    color: #ffaa00;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.95rem;
+}
+
+.settings-row input[type="range"] {
+    flex: 1;
+    max-width: 160px;
+}
+
+.settings-close {
+    margin-top: 6px;
+    background: rgba(255, 170, 0, 0.85);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.settings-close:hover {
+    background: rgba(255, 170, 0, 1);
+}
+
+/* =============================================================================
+   HISTORY PANEL - VOICE REPLAY BUTTON
+   ============================================================================= */
+
+.history-voice-btn {
+    background: transparent;
+    border: none;
+    color: #ffaa00;
+    cursor: pointer;
+    font-size: 1rem;
+    margin-left: 8px;
+}
+
+.history-voice-btn:hover {
+    opacity: 0.7;
+}
