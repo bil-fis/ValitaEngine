@@ -1082,6 +1082,8 @@
             if (pm.height !== undefined) options.height = num(pm.height, 0);
             if (pm.target) options.target = cleanLabel(pm.target);
             if (pm.storage) options.storage = pm.storage;
+            if (pm.role) options.role = pm.role;
+            if (pm.name) options.name = pm.name;
             return [Instruction('button', { options: options })];
         },
 
@@ -1436,9 +1438,39 @@
             return s;
         }
 
+        // 解析 [iscript] 里的 mp.xxx = 表达式 赋值，静态求值并更新 pm，
+        // 同时从 code 中移除这些赋值语句（其"效果"已通过更新 pm 实现）。
+        // 用于模拟 Tyrano 宏内动态修改宏参数（如 mp.target = "*"+mp.id）。
+        // Parses mp.xxx = expr assignments in [iscript], evaluates them statically,
+        // updates pm, and removes them from the code (their effect is now in pm).
+        function parseMpAssignments(code, pm) {
+            if (typeof code !== 'string') return code;
+            return code.replace(/mp\.([A-Za-z0-9_]+)\s*=\s*([^;\n]+);/g, function (_, key, exprStr) {
+                let expr = exprStr.trim();
+                expr = expr.replace(/mp\.([A-Za-z0-9_]+)/g, function (_, k) {
+                    const v = pm[k];
+                    if (v === undefined || v === null) return 'undefined';
+                    if (typeof v === 'number') return String(v);
+                    return jsStr(String(v));
+                });
+                try {
+                    const val = new Function('return (' + expr + ');')();
+                    pm[key] = val;
+                } catch (e) {
+                    // 无法静态求值（如数组/对象操作），保留原样交由运行时
+                }
+                return '';
+            });
+        }
+
         // 深拷贝一个宏体节点并替换其中的参数引用
         // Deep-copy a macro body node and substitute param references.
         function substituteNode(node, pm) {
+            // script 节点：先提取 mp 赋值（更新 pm），再替换剩余代码。
+            if (node.type === 'script') {
+                const cleaned = parseMpAssignments(node.code, pm);
+                return { type: 'script', code: substituteCode(cleaned, pm) };
+            }
             const copy = {};
             for (const k of Object.keys(node)) {
                 if (k === 'type') { copy.type = node.type; continue; }
