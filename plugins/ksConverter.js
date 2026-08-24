@@ -753,21 +753,37 @@
 
         // ---- 图像 / 图层 (Image / layers) ----
         image: function (pm, ctx) {
-            const url = pm.storage || pm.src || '';
-            const left = pm.left || '0px';
-            const top = pm.top || '0px';
-            const html = '<img src="' + url + '" style="position:absolute;left:' + left + ';top:' + top +
-                ';' + (pm.width ? 'width:' + pm.width + ';' : '') +
-                (pm.height ? 'height:' + pm.height + ';' : '') + '">';
-            return [Instruction('setCustomUI', { html: html })];
+            // Tyrano image 标签：支持 folder/layer/x/y/width/height/visible。
+            const option = {};
+            if (pm.x !== undefined) option.x = pm.x;
+            if (pm.y !== undefined) option.y = pm.y;
+            if (pm.width !== undefined) option.width = pm.width;
+            if (pm.height !== undefined) option.height = pm.height;
+            if (pm.layer !== undefined) option.layer = pm.layer;
+            if (pm.page !== undefined) option.page = pm.page;
+            if (pm.folder !== undefined) option.folder = pm.folder;
+            if (pm.visible !== undefined) option.visible = pm.visible;
+            return [Instruction('image', { url: pm.storage || pm.src || '', option: option })];
         },
-        image_hide: function () {
-            // 清空自定义 UI 层 / clear the custom UI layer
-            return [Instruction('setCustomUI', { html: '' })];
+        image_hide: function (pm) {
+            return [Instruction('freeimage', { layer: pm.layer || '0', page: pm.page || 'fore' })];
         },
-        layopt: function () { return []; },
+        layopt: function (pm) {
+            // 消息图层可见性 → 引擎对话框显隐
+            if (pm.layer === 'message0' || pm.layer === 'message1' || pm.layer === 'message') {
+                if (pm.visible === 'false') return [Instruction('hidemessage', {})];
+                if (pm.visible === 'true') return [Instruction('showmessage', {})];
+            }
+            return [];
+        },
         lay_cut: function () { return []; },
         lay_pos: function () { return []; },
+        // Tyrano 消息窗口布局（position）与点击指示器（glyph）：引擎使用默认
+        // 对话框与 ▼ 指示器，这里忽略以保持默认 UI 行为。
+        // Tyrano message-box layout (position) and click indicator (glyph): the
+        // engine uses its own dialog + ▼ indicator; ignore to keep default UI.
+        position: function () { return []; },
+        glyph: function () { return []; },
 
         // ---- 音频：BGM / SE / Voice (Audio) ----
         playbgm: function (pm, ctx) {
@@ -1218,6 +1234,9 @@
             ctx.warnings.push('plugin: Tyrano 插件未加载，已忽略 (plugin ignored): ' + (pm.name || ''));
             return [];
         },
+        // 主题插件注入的宏（add_theme_button 等）：未加载插件故忽略。
+        // Theme-plugin macros (add_theme_button etc.): ignored since plugins aren't loaded.
+        add_theme_button: function () { return []; },
         system: function (pm, ctx) {
             // system 常带子命令；仅处理已知的几个
             if (pm.option === 'autosave' || pm.option === 'save') return [];
@@ -1235,9 +1254,9 @@
         // 释放图片层（freeimage layer="1"）：Valita 中 image 映射到自定义 UI 层，
         // 这里清空自定义 UI 层作为近似清理。
         // freeimage: clear the custom UI layer (approx. since image maps to custom UI).
-        freeimage: function () { return [Instruction('setCustomUI', { html: '' })]; },
+        freeimage: function (pm) { return [Instruction('freeimage', { layer: pm.layer || '0', page: pm.page || 'fore' })]; },
         // Tyrano free 是 freeimage 的别名 / Tyrano free is an alias of freeimage.
-        free: function () { return [Instruction('setCustomUI', { html: '' })]; },
+        free: function (pm, ctx) { return TAG_MAP.freeimage(pm, ctx); },
         // Tyrano 配置页面 / 消息测试等高级标签：Valita 暂不支持，忽略不中断流程。
         // Tyrano config-page / message-test advanced tags: unsupported, ignore to keep flow.
         free_layermode: function () { return []; },

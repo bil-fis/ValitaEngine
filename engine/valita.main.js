@@ -1419,6 +1419,58 @@ function getOrCreateLayer(id) {
 }
 
 /**
+ * 获取或创建 Tyrano image 图层容器（layer 0/1/2 独立）。
+ * Gets or creates a Tyrano image layer container (layers 0/1/2 are independent).
+ */
+function getOrCreateImageLayer(layer) {
+    const id = 'image-layer-' + (layer !== undefined ? layer : '0');
+    let el = document.getElementById(id);
+    if (!el) {
+        el = document.createElement('div');
+        el.id = id;
+        el.style.cssText = 'position:absolute;inset:0;z-index:200;pointer-events:none;';
+        const parent = document.querySelector('.content-div') || document.body;
+        parent.appendChild(el);
+    }
+    return el;
+}
+
+/**
+ * 显示图片（对应 Tyrano image 标签），支持 folder/layer/x/y/width/height。
+ * 同一 layer 的图片互相覆盖（后显示的替换先前）。
+ * Shows an image (Tyrano image tag). Same-layer images replace the previous.
+ * @param {Object} ins - { url, option: {folder,layer,x,y,width,height,visible} }
+ */
+function showEngineImage(ins) {
+    const o = ins.option || {};
+    const url = resolveFolderUrl(ins.url, o.folder || 'image');
+    const layer = getOrCreateImageLayer(o.layer || '0');
+    const img = document.createElement('img');
+    img.src = url;
+    img.style.position = 'absolute';
+    img.style.left = (o.x !== undefined ? scaleCoord(o.x, true) : 0) + 'px';
+    img.style.top = (o.y !== undefined ? scaleCoord(o.y, false) : 0) + 'px';
+    if (o.width) img.style.width = scaleCoord(o.width, true) + 'px';
+    if (o.height) img.style.height = scaleCoord(o.height, false) + 'px';
+    img.style.pointerEvents = 'none';
+    layer.innerHTML = '';
+    layer.appendChild(img);
+    if (o.visible === false || o.visible === 'false') img.style.display = 'none';
+    return img;
+}
+
+/**
+ * 释放图片层（对应 Tyrano freeimage 标签）。
+ * Frees an image layer (Tyrano freeimage tag).
+ * @param {Object} ins - { layer, page }
+ */
+function freeEngineImage(ins) {
+    ins = ins || {};
+    const el = document.getElementById('image-layer-' + (ins.layer !== undefined ? ins.layer : '0'));
+    if (el) el.innerHTML = '';
+}
+
+/**
  * 解析 folder 参数对应的资源 URL（Tyrano button/glink 的 folder 语义）。
  * Resolves a resource URL using Tyrano's folder semantics.
  * @param {string} file - 文件名
@@ -2080,6 +2132,18 @@ function executeInstruction(ins) {
             executeNext();
             break;
 
+        case 'image':
+            showEngineImage(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'freeimage':
+            freeEngineImage({ layer: ins.layer, page: ins.page });
+            currentInstruction++;
+            executeNext();
+            break;
+
         case 'openScreen':
             engineOpenScreen(ins.name);
             currentInstruction++;
@@ -2237,6 +2301,18 @@ function executeInstruction(ins) {
 
         case 'showmenubutton':
             showMenuButton();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'hidemessage':
+            hideDialogBox();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showmessage':
+            showDialogBox();
             currentInstruction++;
             executeNext();
             break;
