@@ -184,7 +184,10 @@
             // [endscript] 结束内联脚本 / end of inline script
             if (/^\[endscript\]/.test(trimmed)) {
                 if (iscript !== null) {
-                    tree.push({ type: 'script', code: iscript.join('\n') });
+                    // 宏体内的 iscript 归属宏体，而非顶层。
+                    // An iscript inside a macro belongs to the macro body.
+                    if (macro) macro.body.push({ type: 'script', code: iscript.join('\n') });
+                    else tree.push({ type: 'script', code: iscript.join('\n') });
                     iscript = null;
                 }
                 continue;
@@ -494,9 +497,29 @@
 
     // 标签名清理（KS 标签可能含非法 JS 标识符字符）/ Sanitize a label name
     function cleanLabel(name) {
+        // 动态标签（&expr 求值）保持原样，由引擎运行时求值后再匹配。
+        // Dynamic label (&expr) is kept as-is; the engine evaluates it at runtime.
+        if (name && typeof name === 'object' && name.__dyn !== undefined) return name;
         // 去掉前导 *，使 *start 与 label 定义（已去 *）保持一致
         // Strip the leading '*', so *start matches the label definition (already stripped).
         return String(name).replace(/^\*/, '').replace(/[^\w]/g, '_');
+    }
+
+    // 将参数值中的 &expr（运行时求值，非 &mp. 宏参数）包装为 {__dyn: expr}，
+    // 由引擎在运行时通过 evalExpr 求值。用于 &sf.xxx / &tf.xxx / &'expr' 等。
+    // Wraps &expr params (runtime eval, not &mp. macro params) as {__dyn: expr},
+    // evaluated by the engine via evalExpr at runtime.
+    function wrapDynamicPm(pm) {
+        const out = {};
+        for (const k of Object.keys(pm || {})) {
+            const v = pm[k];
+            if (typeof v === 'string' && v[0] === '&' && !/^&mp\./.test(v)) {
+                out[k] = { __dyn: v.slice(1).trim() };
+            } else {
+                out[k] = v;
+            }
+        }
+        return out;
     }
 
     // —— 条件分支处理 (if/elsif/else/endif -> ifcond) ——
@@ -1378,16 +1401,38 @@
             return s;
         }
 
+        // 替换脚本代码 / 表达式里的裸 mp.xxx 为 JS 字面量（用于 [iscript] 与 [if exp]）。
+        // Tyrano 在 [iscript]/[if exp] 里直接访问 mp.xxx（无需 & 前缀），故需按字面量替换。
+        // Substitutes bare mp.xxx in script code / expressions into JS literals.
+        function substituteCode(code, pm) {
+            if (typeof code !== 'string') return code;
+            let s = substituteValue(code, pm);
+            s = s.replace(/mp\.([A-Za-z0-9_]+)/g, function (_, key) {
+                const v = pm[key];
+                if (v === undefined || v === null) return 'undefined';
+                if (typeof v === 'number') return String(v);
+                if (typeof v === 'boolean') return String(v);
+                return jsStr(String(v));
+            });
+            return s;
+        }
+
         // 深拷贝一个宏体节点并替换其中的参数引用
         // Deep-copy a macro body node and substitute param references.
         function substituteNode(node, pm) {
             const copy = {};
             for (const k of Object.keys(node)) {
                 if (k === 'type') { copy.type = node.type; continue; }
+                if (k === 'code') { copy.code = substituteCode(node.code, pm); continue; }
                 if (k === 'pm') {
                     const newPm = {};
                     for (const pk of Object.keys(node.pm || {})) {
-                        newPm[pk] = substituteValue(node.pm[pk], pm);
+                        // if/elsif 的 exp 是表达式，需按代码语义替换裸 mp.xxx
+                        if (pk === 'exp' && (node.tag === 'if' || node.tag === 'elsif' || node.tag === 'elseif')) {
+                            newPm[pk] = substituteCode(node.pm[pk], pm);
+                        } else {
+                            newPm[pk] = substituteValue(node.pm[pk], pm);
+                        }
                     }
                     copy.pm = newPm;
                     continue;
@@ -1455,7 +1500,7 @@
                     }
                     const handler = TAG_MAP[node.tag];
                     if (handler) {
-                        const r = handler(node.pm || {}, ctx);
+                        const r = handler(wrapDynamicPm(node.pm || {}), ctx);
                         if (Array.isArray(r)) r.forEach(function (x) { out.push(x); });
                         else if (r) out.push(r);
                     } else {

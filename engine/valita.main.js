@@ -1054,6 +1054,36 @@ function hideAllCharacters(time, wait) {
  * @param {string} cond - 条件字符串，例如 "f.affinity >= 5"
  * @returns {boolean}
  */
+/**
+ * 在 sf/f/tf 作用域下求值一个 Tyrano 表达式，并返回结果。
+ * 用于 &expr 动态参数（如 storage=&tf.storage、target="& 'page_'+tf.page"）。
+ * Evaluates a Tyrano expression in the sf/f/tf scopes and returns its result.
+ * @param {string} expr - 表达式（已去掉前导 &）
+ */
+function evalExpr(expr) {
+    if (typeof expr !== 'string') return expr;
+    try {
+        const fn = new Function('sf', 'f', 'tf', 'return (' + expr + ');');
+        return fn(window.sf, window.f, window.tf);
+    } catch (e) {
+        console.warn('evalExpr error:', expr, e);
+        return undefined;
+    }
+}
+
+/**
+ * 递归解析指令对象中的 { __dyn: expr } 动态引用为实际值。
+ * Resolves { __dyn: expr } dynamic references inside an instruction object.
+ */
+function resolveDynamic(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    if (obj.__dyn !== undefined) return evalExpr(obj.__dyn);
+    for (const k of Object.keys(obj)) {
+        obj[k] = resolveDynamic(obj[k]);
+    }
+    return obj;
+}
+
 function evalCondition(cond) {
     if (!cond) return false;
     const resolveVar = (token) => {
@@ -1606,6 +1636,9 @@ function startCGSlideshow(images) {
 }
 
 function executeInstruction(ins) {
+    // 执行前解析 &expr 动态引用（{ __dyn }），保证各 case 拿到实际值。
+    // Resolve &expr dynamic refs ({ __dyn }) before dispatch.
+    ins = resolveDynamic(ins);
     console.log('Executing instruction:', ins);
     switch (ins.type) {
         case 'say':
@@ -1919,21 +1952,23 @@ function executeInstruction(ins) {
             if (ins.file) {
                 loadExternalScenario(ins.file).then(newInstrs => {
                     script = newInstrs;
-                    const ti = script.findIndex(item => item.type === 'label' && item.name === ins.label);
+                    const label = cleanLabelName(ins.label);
+                    const ti = script.findIndex(item => item.type === 'label' && item.name === label);
                     if (ti !== -1) {
                         currentInstruction = ti + 1;
                     } else {
-                        console.error('Label not found in external file:', ins.file, ins.label);
+                        console.error('Label not found in external file:', ins.file, label);
                         currentInstruction = 0;
                     }
                     executeNext();
                 });
             } else {
-                const targetIndex = script.findIndex(item => item.type === 'label' && item.name === ins.label);
+                const label = cleanLabelName(ins.label);
+                const targetIndex = script.findIndex(item => item.type === 'label' && item.name === label);
                 if (targetIndex !== -1) {
                     currentInstruction = targetIndex + 1;
                 } else {
-                    console.error('Label not found:', ins.label);
+                    console.error('Label not found:', label);
                     currentInstruction++;
                 }
                 executeNext();
