@@ -131,10 +131,17 @@ function build() {
  *   }
  * });
  */
-function regCharacter(name, options) {
+function regCharacter(name, a, b, c) {
     // Register the character IMMEDIATELY into the available pool, so it can be
     // referenced (e.g. showChar / setCostume) without waiting for the script
     // instruction to be executed during playback.
+    //
+    // Supports two call forms so the global helper is compatible with both the
+    // legacy scriptGen API and the engine's public (name, displayName, key, config)
+    // API exposed via window.ve.regCharacter:
+    //   regCharacter(name, options)                  -> legacy / flat / layered config
+    //   regCharacter(name, displayName, key, config) -> 4-arg form (config = 4th arg)
+    const options = (typeof c !== 'undefined') ? c : a;
     if (typeof setCharacter === 'function') {
         setCharacter(name, options);
     } else {
@@ -428,11 +435,20 @@ function bgSwitch() {
  * @example
  * showChar('Alice', { status: 'normal', position: 'center' });
  */
+/**
+ * 显示角色（支持绝对定位与翻转、表情淡入淡出）。
+ * @param {string} name - 角色名
+ * @param {Object} option - { status, position, left, top, width, height, reflect, cross, time, costume }
+ *   - left/top: 像素或百分比坐标，如 '100px' / '10%'
+ *   - reflect: true 水平翻转
+ *   - cross: true 表情切换时淡入淡出，time 指定过渡时长(ms)
+ * @example showChar('Alice', { status:'smile', left:'100px', top:'50px', reflect:true, cross:true, time:300 });
+ */
 function showChar(name, option) {
     __add({
         type: 'showCharacter',
         name: name,
-        option: option
+        option: option || {}
     });
 }
 
@@ -848,4 +864,313 @@ function closeScreen() {
 function openSettingsPanel() {
     if (typeof window !== 'undefined' && window.ve) window.ve.openSettings();
     else console.warn('openSettingsPanel: engine not ready');
+}
+
+// =============================================================================
+// EXTENDED API  —— 对应 Valita 完整功能规格书 v1.0
+// =============================================================================
+
+// ---- 角色：缓动移动 / 震动 ------------------------------------------------
+/**
+ * 缓动移动角色（对应 chara_move）。
+ * @param {string} name - 角色名
+ * @param {Object} option - { left, top, width, height, time, effect, wait, position, x, y }
+ * @example moveChar('Alice', { left: '10%', time: 800, effect: 'easeInOutCubic', wait: true });
+ */
+function moveChar(name, option) {
+    __add({ type: 'moveChar', name: name, option: option || {} });
+}
+
+/**
+ * 高级角色震动（对应 tb_chara_shake）。
+ * @param {string} name - 角色名
+ * @param {Object} option - { direction:'x'|'y', count, swing, time }
+ */
+function shakeChar(name, option) {
+    __add({ type: 'shakeChar', name: name, option: option || {} });
+}
+
+// ---- 背景：过渡 / 遮罩 / 背景视频 / 震动 -----------------------------------
+/**
+ * 加载背景，支持多样化过渡（对应 bg method）。
+ * @param {string} url - 背景图地址
+ * @param {Object} [option] - { method:'fadeIn'|'fadeInLeft'|'fadeInUp'|'crossfade', time }
+ */
+function bg(url, option) {
+    __add({ type: 'bg', url: url, option: option || {} });
+}
+
+/**
+ * 显示单色遮罩（对应 mask）。
+ * @param {string} color - 颜色，默认 '#000000'
+ * @param {Object} [option] - { time, effect }
+ */
+function mask(color, option) {
+    __add({ type: 'mask', color: color || '#000000', option: option || {} });
+}
+
+/**
+ * 隐藏遮罩（对应 mask_off）。
+ * @param {Object} [option] - { time }
+ */
+function maskOff(option) {
+    __add({ type: 'maskOff', option: option || {} });
+}
+
+/**
+ * 全屏震动（对应 quake）。
+ * @param {Object} [option] - { time, count, hmax, vmax }
+ */
+function quake(option) {
+    __add({ type: 'quake', option: option || {} });
+}
+
+/**
+ * 背景视频（对应 bgmovie）。
+ * @param {string} url - 视频地址
+ * @param {Object} [option] - { loop }
+ */
+function bgmovie(url, option) {
+    __add({ type: 'bgmovie', url: url, option: option || {} });
+}
+
+/**
+ * 关闭背景视频（对应 bgmovie_storage="none"）。
+ */
+function bgmovieOff() {
+    __add({ type: 'bgmovieOff' });
+}
+
+// ---- 音频 ----------------------------------------------------------------
+/**
+ * 播放 BGM（对应 playbgm），支持淡入。
+ * @param {string} url - 音频地址
+ * @param {Object} [option] - { loop, volume, fadein, time }
+ */
+function bgm(url, option) {
+    __add({ type: 'bgm', url: url, option: option || {} });
+}
+
+/**
+ * 停止 BGM（对应 stopbgm），支持淡出。
+ * @param {Object} [option] - { fadeout, time }
+ */
+function stopbgm(option) {
+    __add({ type: 'stopBgm', option: option || {} });
+}
+
+/**
+ * 播放音效（对应 playse），支持 buf 声道缓冲。
+ * @param {string} url - 音频地址
+ * @param {Object} [option] - { buf, loop, volume, fadein, time }
+ */
+function playse(url, option) {
+    __add({ type: 'snd', url: url, option: option || {} });
+}
+
+/**
+ * 停止音效（对应 stopse）。
+ * @param {string|number} [buf] - 声道编号；不传则停止全部
+ * @param {Object} [options] - { fadeout, time }
+ */
+function stopse(buf, options) {
+    __add({ type: 'stopSeCmd', buf: buf, option: options || {} });
+}
+
+/**
+ * 播放语音（对应 playvoice）。
+ * @param {string} url - 语音地址
+ */
+function playvoice(url) {
+    __add({ type: 'voice', url: url });
+}
+
+/**
+ * 停止语音（对应 stopvoice）。
+ */
+function stopvoice() {
+    __add({ type: 'stopVoice' });
+}
+
+// ---- 交互：自定义按钮 / QTE / 输入框 ---------------------------------------
+/**
+ * 自定义图片按钮（对应 button）。
+ * @param {Object} options - { graphic, enterimg, x, y, width, height, target }
+ */
+function button(options) {
+    __add({ type: 'button', options: options || {} });
+}
+
+/**
+ * QTE 快速反应（对应 qte_tap）。
+ * @param {Object} options - { time, text, random_position, x, y, tap_target, timeout_target }
+ */
+function qte(options) {
+    __add({ type: 'qte', options: options || {} });
+}
+
+/**
+ * 输入框（对应 edit）。
+ * @param {Object} options - { text, ok_text, target }
+ */
+function input(options) {
+    __add({ type: 'input', options: options || {} });
+}
+
+// ---- 系统：label / jump / call / if / eval --------------------------------
+/**
+ * 定义标签锚点（对应 label）。
+ * @param {string} name - 标签名
+ */
+function label(name) {
+    __add({ type: 'label', name: name });
+}
+
+/**
+ * 跳转到标签（对应 jump）。
+ * @param {string} name - 目标标签名
+ */
+function jump(name) {
+    __add({ type: 'jump', label: name });
+}
+
+/**
+ * 调用外部脚本（对应 call，保留调用栈以便 return）。
+ * 这里实现为跳转，调用栈信息记录在 flags 中供 return 使用。
+ * @param {string} file - 外部脚本标识
+ * @param {string} labelName - 目标标签
+ */
+function call(file, labelName) {
+    __add({ type: 'call', file: file, label: labelName });
+}
+
+/**
+ * 条件分支（对应 if）。
+ * @param {string} cond - 条件表达式，如 "f.affinity >= 5"
+ * @param {Object} thenBranch - { jump:'label' } 满足时跳转
+ * @param {Object} [elseBranch] - { jump:'label' } 不满足时跳转
+ */
+function ifcond(cond, thenBranch, elseBranch) {
+    __add({ type: 'if', cond: cond, then: thenBranch || {}, else: elseBranch || {} });
+}
+
+/**
+ * 直接执行 JS 代码（对应 eval，慎用）。
+ * @param {string} code - JS 代码字符串
+ */
+function evalscript(code) {
+    __add({ type: 'eval', code: code });
+}
+
+// ---- CG 系统 --------------------------------------------------------------
+/**
+ * 注册 CG 定义（在脚本构建时调用，非指令）。
+ * @param {string} id - CG 的唯一 ID
+ * @param {string} storage - 图片地址
+ */
+function cgDefine(id, storage) {
+    // 支持多图轮播：storage 为数组时表示多张差分图
+    const list = Array.isArray(storage) ? storage : [storage];
+    if (typeof window !== 'undefined' && window.ve && window.ve.cgList) {
+        window.ve.cgList.push({ id: id, storage: list });
+    } else {
+        if (typeof cgListBuffer === 'undefined') var cgListBuffer = [];
+        cgListBuffer.push({ id: id, storage: list });
+    }
+}
+
+/**
+ * 解锁 CG（对应 tb_cg）。
+ * @param {string} id - CG ID
+ */
+function unlockCG(id) {
+    __add({ type: 'unlockCG', id: id });
+}
+
+/**
+ * 打开 CG 画廊（对应 openCG）。
+ */
+function openCG() {
+    __add({ type: 'openCG' });
+}
+
+// ---- call 指令的引擎侧处理：跳转外部脚本标签 ------------------------------
+// （call 在 dispatch 中按 jump 行为处理，这里补充 call 的 case 已在引擎 dispatch 注册）
+
+// ---- 静态文字 (mtext / ptext) ---------------------------------------------
+/**
+ * 静态文字显示（对应 mtext），可渐入并可选 wait 阻塞。
+ * @param {string} text - 文本内容
+ * @param {Object} [option] - { x, y, size, color, bold, edge, shadow, time, wait, in_effect }
+ */
+function mtext(text, option) {
+    __add({ type: 'mtext', text: text, option: option || {} });
+}
+
+/**
+ * 持久静态文字（对应 ptext），不阻塞、不自动清除。
+ * @param {string} text - 文本内容
+ * @param {Object} [option] - 同 mtext
+ */
+function ptext(text, option) {
+    __add({ type: 'ptext', text: text, option: option || {} });
+}
+
+/**
+ * 清空所有静态文字（对应 clearfix / 场景切换）。
+ */
+function clearText() {
+    __add({ type: 'clearText' });
+}
+
+/**
+ * 从 call 返回调用点（对应 return），需配合 call 使用。
+ */
+function returnCall() {
+    __add({ type: 'return' });
+}
+
+// ---- v3.0: 菜单按钮 / 键盘控制 / 固定按钮清理 / 批量隐藏角色 ----
+/**
+ * 隐藏控制栏菜单按钮（对应 hidemenubutton）。
+ */
+function hidemenubutton() {
+    __add({ type: 'hidemenubutton' });
+}
+
+/**
+ * 显示控制栏菜单按钮（对应 showmenubutton）。
+ */
+function showmenubutton() {
+    __add({ type: 'showmenubutton' });
+}
+
+/**
+ * 禁用键盘输入（对应 stop_keyconfig）。
+ */
+function stopkeyconfig() {
+    __add({ type: 'stopkeyconfig' });
+}
+
+/**
+ * 启用键盘输入（对应 start_keyconfig）。
+ */
+function startkeyconfig() {
+    __add({ type: 'startkeyconfig' });
+}
+
+/**
+ * 清除所有固定按钮（对应 clearfix，fix=true 的 button）。
+ */
+function clearfix() {
+    __add({ type: 'clearfix' });
+}
+
+/**
+ * 隐藏所有角色（对应 chara_hide_all）。
+ * @param {number} [time] - 淡出时长(ms)
+ * @param {boolean} [wait] - 是否阻塞直到完成
+ */
+function hideAllCharacters(time, wait) {
+    __add({ type: 'hideAllCharacters', time: time, wait: wait });
 }

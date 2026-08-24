@@ -793,6 +793,19 @@ button:focus {
     display: none;
 }
 
+/* 常驻自定义 HUD 层：独立于 screen-layer，openScreen/closeScreen 不会清除它
+   Persistent custom HUD layer: independent of screen-layer; not cleared by openScreen/closeScreen */
+.hud-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 500;
+    pointer-events: none;
+    display: none;
+}
+
 .custom-screen,
 .custom-ui {
     pointer-events: auto;
@@ -896,4 +909,194 @@ button:focus {
 
 .history-voice-btn:hover {
     opacity: 0.7;
+}
+
+/* =============================================================================
+   ELEMENTS DEFAULT STYLE
+   ============================================================================= */
+
+button:focus:not(:focus-visible){
+    outline: none;
+}
+
+/* =============================================================================
+   HISTORY PANEL - 弹出层（覆盖在画面之上，不撑开页面导致滚动）
+   ============================================================================= */
+
+.history-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 800;
+    background: rgba(0, 0, 0, 0.55);
+    display: none;
+    overflow-y: auto;
+}
+
+.history-panel-inner {
+    position: relative;
+    max-width: 720px;
+    margin: 5vh auto;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: rgba(20, 18, 30, 0.96);
+    color: #f5f5f5;
+    border-radius: 12px;
+    padding: 24px 28px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+
+.history-title {
+    font-size: 1.4rem;
+    margin: 0 0 16px;
+    color: #ffaa00;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    padding-bottom: 10px;
+}
+
+.history-entry {
+    margin: 0 0 14px;
+    line-height: 1.6;
+}
+
+.history-time {
+    font-size: 0.75rem;
+    color: #9a9a9a;
+    margin-bottom: 2px;
+}
+
+.history-name {
+    font-weight: 700;
+    color: #ffd27f;
+    margin-right: 8px;
+}
+
+.history-text {
+    color: #f0f0f0;
+}
+
+.history-close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: rgba(255, 170, 0, 0.9);
+    color: #1a1a1a;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+
+.history-close:hover {
+    background: rgba(255, 170, 0, 1);
+}
+
+/* =============================================================================
+   VIDEO CLOSE BUTTON
+   ============================================================================= */
+
+.video-close-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 650;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 0.95rem;
+}
+
+.video-close-btn:hover {
+    background: rgba(0, 0, 0, 0.85);
+}
+
+/* =============================================================================
+   BACKGROUND TRANSITIONS (对应 bg method)
+   ============================================================================= */
+.bg-transition {
+    animation-duration: 1s;
+    animation-fill-mode: forwards;
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes fadeInLeft {
+    from { opacity: 0; transform: translateX(-40px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes crossfade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes slideInLeft {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+}
+@keyframes slideInUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+@keyframes slideInRight {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+}
+@keyframes slideInDown {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+}
+
+/* =============================================================================
+   MASK OVERLAY (对应 mask / mask_off)
+   ============================================================================= */
+#mask-overlay {
+    pointer-events: none;
+}
+
+/* =============================================================================
+   QTE OVERLAY (对应 qte_tap)
+   ============================================================================= */
+.qte-overlay {
+    user-select: none;
+}
+.qte-target {
+    box-shadow: 0 0 20px rgba(231, 76, 60, 0.8);
+    transition: transform 0.1s;
+}
+.qte-target:active {
+    transform: scale(0.92);
+}
+
+/* =============================================================================
+   CG GALLERY (对应 openCG)
+   ============================================================================= */
+.cg-gallery img:hover {
+    outline: 2px solid #e74c3c;
+}
+
+/* =============================================================================
+   INPUT MODAL (对应 edit)
+   ============================================================================= */
+.input-overlay input:focus {
+    outline: 2px solid #3498db;
+}
+
+/* =============================================================================
+   STATIC TEXT (对应 mtext / ptext)
+   ============================================================================= */
+.static-text {
+    position: absolute;
+    pointer-events: none;
+    z-index: 410;
+    line-height: 1.5;
+}
+.text-fx {
+    animation-fill-mode: forwards;
 }
