@@ -1145,10 +1145,9 @@ function createContent() {
         if (e.target.closest('.title-screen')) return;
         if (e.target.closest('#history-panel')) return;
         if (e.target.closest('.choice-container')) return;
-        // 标题/菜单画面：有可见 glink 按钮时不推进（按钮自带点击处理）
-        if (e.target.closest('#ui-layer')) return;
-        if (e.target.closest('#fix-layer')) return;
-        if (document.querySelector('.glink-button') && getComputedStyle(document.querySelector('.glink-button').parentElement).display !== 'none') return;
+        // 有可见交互按钮时不推进空白点击（按钮自带处理）
+        var hasVisibleBtn = document.querySelector('.glink-button, #ui-layer img, #fix-layer img');
+        if (hasVisibleBtn && hasVisibleBtn.offsetParent !== null) return;
         doNext();
     });
 
@@ -1444,6 +1443,8 @@ function jumpToScenarioLabel(file, label) {
     }
     loadExternalScenario(file).then(newInstrs => {
         script = newInstrs;
+        // 跨文件跳转时停止当前 BGM
+        if (typeof stopBgm === 'function') stopBgm({ fadeout: true, time: 500 });
         const ti = label ? script.findIndex(item => item.type === 'label' && item.name === label) : 0;
         currentInstruction = ti !== -1 ? ti + 1 : 0;
         waitingForClick = false;
@@ -2317,6 +2318,8 @@ function executeInstruction(ins) {
             if (ins.file) {
                 loadExternalScenario(ins.file).then(newInstrs => {
                     script = newInstrs;
+                    // 跨文件跳转时停止当前 BGM
+                    if (typeof stopBgm === 'function') stopBgm();
                     const label = cleanLabelName(ins.label);
                     const ti = script.findIndex(item => item.type === 'label' && item.name === label);
                     if (ti !== -1) {

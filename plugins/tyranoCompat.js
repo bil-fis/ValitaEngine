@@ -181,16 +181,24 @@
 
     // Tyrano 内置菜单 → 引擎原生 save/load/settings
     registerInstructionHandler('showload', function () {
-        if (typeof loadGame === 'function') loadGame(); Advance();
+        if (typeof goScript === 'function') goScript('load');
+        else if (typeof loadGame === 'function') loadGame();
+        Advance();
     });
     registerInstructionHandler('showsave', function () {
-        if (typeof saveGame === 'function') saveGame(); Advance();
+        if (typeof goScript === 'function') goScript('save');
+        else if (typeof saveGame === 'function') saveGame();
+        Advance();
     });
     registerInstructionHandler('showmenu', function () {
-        if (typeof openSettings === 'function') openSettings(); Advance();
+        if (typeof goScript === 'function') goScript('menu');
+        else if (typeof openSettings === 'function') openSettings();
+        Advance();
     });
     registerInstructionHandler('showhistory', function () {
-        if (typeof showHistory === 'function') showHistory(); Advance();
+        if (typeof goScript === 'function') goScript('backlog');
+        else if (typeof showHistory === 'function') showHistory();
+        Advance();
     });
     registerInstructionHandler('backtitle', function () {
         if (typeof backToTitle === 'function') backToTitle();
