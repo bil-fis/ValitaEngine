@@ -5611,8 +5611,48 @@ window.ve = {
         'safePlay', 'loadCSS', 'loadScript',
         'fadeSwapElement',
     ];
+    var funcMap = {
+        executeNext: executeNext, doNext: doNext, startGame: startGame, createContent: createContent, useDefaultUI: useDefaultUI,
+        executeInstruction: executeInstruction, jumpToLabel: jumpToLabel, jumpToScenarioLabel: jumpToScenarioLabel,
+        loadExternalScenario: loadExternalScenario, engineSleepGame: engineSleepGame, engineAwakeGame: engineAwakeGame,
+        defineScript: defineScript, goScript: goScript, closePage: closePage, loadPage: loadPage, bindPageHooks: bindPageHooks,
+        showSayLine: showSayLine, showStaticText: showStaticText, clearStaticText: clearStaticText,
+        showDialogBox: showDialogBox, hideDialogBox: hideDialogBox, toggleDialogBox: toggleDialogBox,
+        finishSayLine: finishSayLine, updateNameTag: updateNameTag,
+        setCharacter: setCharacter, showCharacter: showCharacter, hideCharacter: hideCharacter, hideAllCharacters: hideAllCharacters,
+        engineMoveChar: engineMoveChar, engineShakeChar: engineShakeChar, setCharacterCostume: setCharacterCostume,
+        moveCharWithEasing: moveCharWithEasing, shakeCharacter: shakeCharacter, applyCharTransform: applyCharTransform,
+        loadBackground: loadBackground, loadNextBackground: loadNextBackground, switchBackgroundImage: switchBackgroundImage,
+        engineMoveBg: engineMoveBg, engineBgMovable: engineBgMovable, engineLensMoveBg: engineLensMoveBg,
+        showMask: showMask, hideMask: hideMask, engineShowMask: engineShowMask, engineHideMask: engineHideMask, quakeScreen: quakeScreen,
+        playBgMovie: playBgMovie, stopBgMovie: stopBgMovie,
+        playBgm: playBgm, stopBgm: stopBgm, playVoice: playVoice, stopVoice: stopVoice, playSnd: playSnd, stopSe: stopSe, stopSnd: stopSnd,
+        replayVoice: replayVoice, toggleMute: toggleMute,
+        playVideo: playVideo, engineStopVideo: engineStopVideo,
+        createButton: createButton, createGlinkButton: createGlinkButton, handleButtonAction: handleButtonAction,
+        clearUiButtons: clearUiButtons, getOrCreateLayer: getOrCreateLayer, appendToLayer: appendToLayer,
+        getOrCreateImageLayer: getOrCreateImageLayer, showEngineImage: showEngineImage, freeEngineImage: freeEngineImage,
+        evalCondition: evalCondition, evalExpr: evalExpr, resolveDynamic: resolveDynamic,
+        engineSetValue: engineSetValue, getValue: getValue, enginePushValue: enginePushValue, engineSetSwitch: engineSetSwitch, getSwitch: getSwitch,
+        engineSetCharScale: engineSetCharScale, engineSetGlobalCharScale: engineSetGlobalCharScale, engineResetChar: engineResetChar,
+        engineCameraMove: engineCameraMove, lensReset: lensReset,
+        engineSetCustomUI: engineSetCustomUI, registerPage: registerPage, engineOpenScreen: engineOpenScreen, engineCloseScreen: engineCloseScreen,
+        openCGGallery: openCGGallery, unlockCG: unlockCG, startCGSlideshow: startCGSlideshow,
+        hideMenuButton: hideMenuButton, showMenuButton: showMenuButton, stopKeyconfig: stopKeyconfig, startKeyconfig: startKeyconfig, clearFix: clearFix,
+        preload: preload, preloadAsset: preloadAsset, startPreload: startPreload,
+        saveGame: saveGame, loadGame: loadGame, openSettings: openSettings, showHistory: showHistory,
+        setCustomFont: setCustomFont, loadFont: loadFont,
+        initPlugins: initPlugins, registerInstructionHandler: registerInstructionHandler,
+        initExtendedFeatures: initExtendedFeatures, buildScreenLayer: buildScreenLayer, buildHudLayer: buildHudLayer,
+        loadLanguage: loadLanguage, toggleControlBar: toggleControlBar,
+        captureScene: captureScene, applyScene: applyScene, applyCamera: applyCamera, applyBgTransform: applyBgTransform,
+        isAnyOverlayOpen: isAnyOverlayOpen, hideMessageWindow: hideMessageWindow,
+        convertColor: convertColor, scaleCoord: scaleCoord, resolveResourceUrl: resolveResourceUrl, resolveFolderUrl: resolveFolderUrl, cleanLabelName: cleanLabelName,
+        safePlay: safePlay, loadCSS: loadCSS, loadScript: loadScript,
+        fadeSwapElement: fadeSwapElement,
+    };
     funcs.forEach(function(name) {
-        if (typeof eval(name) !== 'undefined') window[name] = eval(name);
+        if (funcMap[name] !== undefined) window[name] = funcMap[name];
     });
     // 全局变量
     window.ResourceConfig = ResourceConfig;
