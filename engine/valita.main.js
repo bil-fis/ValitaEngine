@@ -366,7 +366,7 @@ function convertColor(val) {
 }
 
 // Game State Management
-let gameState = {
+var gameState = {
     // Array of dialogue history entries
     // Structure: { name: string, text: string, voice: string, instruction: number }
     history: [],
@@ -414,7 +414,7 @@ let callStack = [];
 let sleepStack = [];
 // 标题场景文件名（backtitle / menu 的 title 动作跳转目标），可在 userscripts 覆盖。
 // Title scenario file name (jump target for backtitle / menu title action). Overridable.
-let titleScenarioFile = 'title_screen.ks';
+var titleScenarioFile = 'title_screen.ks';
 
 // ---- 脚本上下文管理 (Script Context Management) ----
 // 每个页面/场景拥有独立的脚本上下文，通过 goScript() 切换。
