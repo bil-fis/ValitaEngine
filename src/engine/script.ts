@@ -1,0 +1,944 @@
+function executeInstruction(ins) {
+    // 执行前解析 &expr 动态引用（{ __dyn }），保证各 case 拿到实际值。
+    // Resolve &expr dynamic refs ({ __dyn }) before dispatch.
+    ins = resolveDynamic(ins);
+    console.log('Executing instruction:', ins);
+
+    // 插件注册的自定义指令处理器优先于内置 switch。
+    // Plugin-registered custom instruction handlers take priority.
+    if (pluginHandlers[ins.type]) {
+        pluginHandlers[ins.type](ins);
+        return;
+    }
+
+    switch (ins.type) {
+        case 'say':
+            // Display dialogue line
+            showSayLine(ins.name, ins.text, ins.voice);
+            waitingForClick = true;
+            currentInstruction++;
+            break;
+
+        case 'waitClick':
+            // 等待用户点击后推进（对应 Tyrano [s] 停止等待）
+            // Block until user click (Tyrano [s] stop-wait).
+            waitingForClick = true;
+            currentInstruction++;
+            break;
+
+        case 'mtext': {
+            // 静态文字（瞬时，可 wait 阻塞）
+            const r = showStaticText(ins.text, ins.option || {});
+            if (ins.option && ins.option.wait && r && typeof r.then === 'function') {
+                r.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
+            } else {
+                currentInstruction++;
+                executeNext();
+            }
+            break;
+        }
+
+        case 'ptext': {
+            // 持久静态文字（不阻塞，不自动清除）
+            showStaticText(ins.text, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+        }
+
+        case 'clearText':
+            // 清空所有静态文字 + UI 按钮
+            clearStaticText();
+            clearUiButtons();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bg':
+            // Load background image (layer 1) with optional transition
+            loadBackground(ins.url, ins.option && ins.option.method, ins.option && ins.option.time);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bgNext':
+            // Load background image to next layer (for transitions)
+            loadNextBackground(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bgSwitch':
+            // Switch between background layers
+            switchBackgroundImage();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setCharacter':
+            // Register character with available states
+            setCharacter(ins.name, ins.options);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setCostume':
+            // Switch active costume of a layered character
+            setCharacterCostume(ins.name, ins.costume);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'choice':
+            // Branch / choice point. Presents options and waits for player input.
+            // Skip mode stops here (we only auto-skip up to the next decision).
+            gameState.awaitingChoice = true;
+            gameState.skipMode = false;
+            waitingForClick = false;
+            renderChoices(ins.options);
+            currentInstruction++;
+            break;
+
+        case 'charFace':
+            // Change character expression
+            showCharacter(ins.name, {status: ins.face, position: ins.position});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showCharacter': {
+            // Show character at specified position (支持 wait 阻塞)
+            const p = showCharacter(ins.name, ins.option || {});
+            if (ins.option && ins.option.wait === true && p && typeof p.then === 'function') {
+                p.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
+            } else {
+                currentInstruction++;
+                executeNext();
+            }
+            break;
+        }
+
+        case 'hideCharacter':
+            // Hide character
+            hideCharacter(ins.name);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'anim':
+            // Play character animation
+            animateCharacter(ins.name, ins.anim, {
+                duration: ins.options?.duration,
+                onComplete: function () {
+                    currentInstruction++;
+                    executeNext();
+                }
+            });
+            break;
+
+        case 'bgm':
+            // Play background music (支持 fadein/time/volume/loop)
+            playBgm(ins.url, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopBgm':
+            // Stop background music (支持 fadeout/time)
+            stopBgm(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'voice':
+            // Play voice audio
+            playVoice(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopVoice':
+            // Stop voice audio
+            stopVoice();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'snd':
+            // Play sound effect (支持 buf/volume/loop/fadein)
+            playSnd(ins.url, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopSnd':
+            // Stop all sound effects
+            stopSnd();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopSeCmd':
+            // 停止指定声道或全部（对应 stopse buf=...，支持 fadeout/time）
+            stopSe(ins.buf, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'call': {
+            // 调用外部脚本标签（保存返回点，支持跨文件与嵌套）
+            // Call an external/same-file script label (keeps return point, cross-file + nested).
+            const targetLabel = ins.label;
+            if (ins.file) {
+                // 跨文件调用：加载外部场景并跳转
+                // Cross-file call: load the external scenario then jump.
+                loadExternalScenario(ins.file).then(newInstrs => {
+                    callStack.push({script: script, index: currentInstruction + 1});
+                    script = newInstrs;
+                    currentInstruction = script.findIndex(item => item.type === 'label' && item.name === targetLabel);
+                    if (currentInstruction === -1) {
+                        if (targetLabel) console.warn('call: label not found in external file:', ins.file, targetLabel);
+                        currentInstruction = 0;
+                    } else {
+                        currentInstruction++;
+                    }
+                    executeNext();
+                });
+            } else {
+                callStack.push({script: script, index: currentInstruction + 1});
+                jumpToLabel(targetLabel);
+            }
+            break;
+        }
+
+        case 'return': {
+            // 从 call 返回调用点（恢复脚本与指令指针，支持跨文件嵌套）
+            // Return from call (restore script + instruction pointer, cross-file nested).
+            if (callStack.length) {
+                const frame = callStack.pop();
+                script = frame.script;
+                currentInstruction = frame.index;
+            } else if (sleepStack.length) {
+                // 子场景（sleepgame 页面）脚本末尾：等价 awakegame 恢复主流程。
+                // Sub-scenario (sleepgame page) ended: resume the main flow.
+                const frame = sleepStack.pop();
+                script = frame.script;
+                currentInstruction = frame.index;
+            } else {
+                console.warn('return: call stack empty');
+                currentInstruction++;
+            }
+            executeNext();
+            break;
+        }
+
+        case 'sleepgame':
+            // 暂停主流程并打开子场景（自定义页面）
+            engineSleepGame({file: ins.file, label: ins.label});
+            break;
+
+        case 'awakegame':
+            // 关闭子场景，恢复主流程
+            engineAwakeGame();
+            break;
+
+        case 'preload':
+            // 资源预加载（首屏 / 后台）
+            preload(ins.first || [], ins.rest || []);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showload':
+            loadGame();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showsave':
+            saveGame();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showmenu':
+            if (typeof openSettings === 'function') openSettings();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showhistory':
+            if (typeof showHistory === 'function') showHistory();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'backtitle':
+            backToTitle();
+            break;
+
+        case 'effect':
+            // Start visual effect
+            EffectEngine.start(ins.effect, ins.options);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopEffect':
+            // Stop visual effect
+            EffectEngine.stop();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'wait':
+            // Wait for specified duration
+            setTimeout(function () {
+                currentInstruction++;
+                executeNext();
+            }, ins.duration);
+            break;
+
+        case 'title':
+            // Show title screen
+            showTitle(ins.option);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'label':
+            // Label marker for jump targets (no action needed)
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'jump':
+            // 跳转到指定标签；ins.file 存在时为跨文件跳转（加载外部场景并替换脚本）
+            // Jump to a label; cross-file jump when ins.file is present (load external scenario).
+            if (ins.file) {
+                // 跨文件跳转前显示遮罩，加载完成后淡出
+                if (typeof showMask === 'function') showMask('#000000', 0);
+                loadExternalScenario(ins.file).then(newInstrs => {
+                    script = newInstrs;
+                    if (typeof stopBgm === 'function') stopBgm();
+                    if (typeof hideMask === 'function') hideMask(800);
+                    const label = cleanLabelName(ins.label);
+                    const ti = script.findIndex(item => item.type === 'label' && item.name === label);
+                    if (ti !== -1) {
+                        currentInstruction = ti + 1;
+                    } else {
+                        if (label) console.error('Label not found in external file:', ins.file, label);
+                        currentInstruction = 0;
+                    }
+                    executeNext();
+                });
+            } else {
+                const label = cleanLabelName(ins.label);
+                const targetIndex = script.findIndex(item => item.type === 'label' && item.name === label);
+                if (targetIndex !== -1) {
+                    currentInstruction = targetIndex + 1;
+                } else {
+                    console.error('Label not found:', label);
+                    currentInstruction++;
+                }
+                executeNext();
+            }
+            break;
+
+        case 'setValue':
+            engineSetValue(ins.key, ins.value);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setSwitch':
+            engineSetSwitch(ins.key, ins.value);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'pushValue':
+            enginePushValue(ins.key, ins.value);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'moveChar': {
+            const p = engineMoveChar(ins.name, ins.option || {});
+            if (ins.option && ins.option.wait === true && p && typeof p.then === 'function') {
+                p.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
+            } else {
+                currentInstruction++;
+                executeNext();
+            }
+            break;
+        }
+
+        case 'setCharScale':
+            engineSetCharScale(ins.name, ins.scale);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setGlobalCharScale':
+            engineSetGlobalCharScale(ins.scale);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'resetChar':
+            engineResetChar(ins.name);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'moveBg':
+            engineMoveBg(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bgMovable':
+            engineBgMovable(ins.enabled);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'lensMoveBg':
+            engineMoveBg(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'cameraMove':
+            engineCameraMove(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'lens':
+            if (ins.option && ins.option.reset) {
+                lensReset();
+            } else {
+                engineCameraMove(ins.option || {});
+            }
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'video':
+            // 视频阻塞播放：结束后（或点击跳过）才继续脚本
+            // Blocking video: continue only after it ends (or is skipped).
+            playVideo(ins.option || {}, function () {
+                currentInstruction++;
+                executeNext();
+            });
+            break;
+
+        case 'stopVideo':
+            engineStopVideo();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'setCustomUI':
+            engineSetCustomUI(ins.html, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'image':
+            showEngineImage(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'freeimage':
+            freeEngineImage({layer: ins.layer, page: ins.page});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'freeelement':
+            // 移除所有 data-name 匹配的静态文字元素（对应 Tyrano free name="xxx"）
+            document.querySelectorAll('[data-name="' + (ins.name || '') + '"]').forEach(el => el.remove());
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'openScreen':
+            engineOpenScreen(ins.name);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'closeScreen':
+            engineCloseScreen();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'regCharacter':
+            // Characters are registered at script build time via window.ve.regCharacter,
+            // so there is nothing to do during playback.
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'registerPage':
+            registerPage(ins.name, ins.builder);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        // ---- Control flow: if / eval (新增) ----
+        case 'if': {
+            let condResult = false;
+            try {
+                condResult = evalCondition(ins.cond);
+            } catch (e) {
+                console.error('if condition error:', ins.cond, e);
+            }
+            if (condResult && ins.then) {
+                if (ins.then.jump) {
+                    const ti = script.findIndex(item => item.type === 'label' && item.name === ins.then.jump);
+                    if (ti !== -1) currentInstruction = ti + 1;
+                    else currentInstruction++;
+                } else if (ins.then.exec) {
+                    // 顺序执行下一条
+                    currentInstruction++;
+                } else {
+                    currentInstruction++;
+                }
+            } else if (!condResult && ins.else) {
+                if (ins.else.jump) {
+                    const ei = script.findIndex(item => item.type === 'label' && item.name === ins.else.jump);
+                    if (ei !== -1) currentInstruction = ei + 1;
+                    else currentInstruction++;
+                } else {
+                    currentInstruction++;
+                }
+            } else {
+                currentInstruction++;
+            }
+            executeNext();
+            break;
+        }
+
+        case 'eval':
+            try {
+                // 使用 Function 构造器，传入 sf / f / tf 作为参数（Tyrano 变量作用域）
+                // Function constructor with sf / f / tf in scope (Tyrano variable scopes).
+                const fn = new Function('sf', 'f', 'tf', ins.code);
+                fn(window.sf, window.f, window.tf);
+            } catch (e) {
+                console.error('eval error:', e);
+            }
+            currentInstruction++;
+            executeNext();
+            break;
+
+        // ---- Mask / quake / shake / bgmovie (新增) ----
+        case 'mask':
+            engineShowMask(ins.color, ins.option);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'maskOff':
+            engineHideMask(ins.option);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'quake':
+            quakeScreen(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'shakeChar':
+            engineShakeChar(ins.name, ins.option);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bgmovie':
+            playBgMovie(ins.url, ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'bgmovieOff':
+            stopBgMovie(ins.option || {});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        // ---- Interaction: button / qte / input / cg (新增) ----
+        case 'button':
+            createButton(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'glink':
+            // 图片 + 文字按钮（Tyrano glink），累积显示，点击跳转
+            // Image + text button (Tyrano glink), accumulates, jumps on click.
+            createGlinkButton(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'qte':
+            startQTE(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'input':
+            showInputModal(ins);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'unlockCG':
+            unlockCG(ins.id);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'openCG':
+            openCGGallery();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'plugin':
+            // 异步加载 Tyrano 插件 init.ks 并注册宏（如 add_theme_button）
+            // Asynchronously loads a Tyrano plugin init.ks and registers its macros.
+            loadTyranoPluginMacros(ins.name).then(() => {
+                currentInstruction++;
+                executeNext();
+            });
+            break;
+
+        case 'loadcss':
+            loadCSS(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'loadjs':
+            loadScript(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        // ---- v3.0: 菜单/键盘/固定按钮/批量隐藏 ----
+        case 'hidemenubutton':
+            hideMenuButton();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showmenubutton':
+            showMenuButton();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'hidemessage':
+            hideDialogBox();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'showmessage':
+            showDialogBox();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'stopkeyconfig':
+            stopKeyconfig();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'startkeyconfig':
+            startKeyconfig();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'clearfix':
+            clearFix();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'hideAllCharacters': {
+            const p = hideAllCharacters(ins.time, ins.wait);
+            if (ins.wait && p && typeof p.then === 'function') {
+                p.then(() => {
+                    currentInstruction++;
+                    executeNext();
+                });
+            } else {
+                currentInstruction++;
+                executeNext();
+            }
+            break;
+        }
+
+        default:
+            console.warn('Unknown instruction type:', ins.type);
+            currentInstruction++;
+            executeNext();
+    }
+}
+
+function executeNext() {
+    // Don't auto-advance if waiting for user click (after say instruction)
+    if (waitingForClick) return;
+
+    if (currentInstruction < script.length) {
+        // Execute next instruction
+        const ins = script[currentInstruction];
+        executeInstruction(ins);
+    } else {
+        // 脚本结束：若有调用栈（call 加载的子脚本），自动返回调用点。
+        // Script finished: if there's a call stack, auto-return to the caller.
+        if (callStack.length) {
+            const frame = callStack.pop();
+            script = frame.script;
+            currentInstruction = frame.index;
+            executeNext();
+            return;
+        }
+        // Script has finished
+        console.log('Script execution complete');
+        nextIndicator.textContent = 'END';
+        nextIndicator.style.opacity = '1';
+    }
+}
+
+function doNext() {
+    // 快进模式不检查覆盖层
+    if (!gameState.skipMode && isAnyOverlayOpen()) return;
+    if (gameState.awaitingChoice) return;
+
+    if (isTyping) {
+        // If typing in progress, show full text immediately
+        if (typingTimer) clearTimeout(typingTimer);
+        messageBox.textContent = fullMessage;
+        isTyping = false;
+        finishSayLine();
+    } else if (waitingForClick) {
+        // If waiting for click, check if in history browsing mode
+
+        if (gameState.historyIndex !== -1 && gameState.historyIndex < gameState.history.length - 1) {
+            // In history browsing mode - advance to next history entry
+            gameState.historyIndex++;
+            const nextHistory = gameState.history[gameState.historyIndex];
+
+            updateNameTag(nextHistory.name);
+            messageBox.textContent = nextHistory.text;
+            fullMessage = nextHistory.text;
+            currentVoiceUrl = nextHistory.voice || '';
+
+            stopVoice();
+            if (currentVoiceUrl && !gameState.isMuted) {
+                playVoice(currentVoiceUrl);
+            }
+
+            // Restore the visual scene (backgrounds + characters) captured at this line
+            applyScene(nextHistory.scene);
+
+            isTyping = false;
+            if (typingTimer) {
+                clearTimeout(typingTimer);
+                typingTimer = null;
+            }
+
+            waitingForClick = true;
+            nextIndicator.textContent = '▼';
+            nextIndicator.style.opacity = '1';
+            return;
+        }
+
+        // Exit history browsing mode and continue script
+        if (gameState.historyIndex !== -1) {
+            gameState.historyIndex = -1;
+            // Set instruction index to continue from where we left off
+            if (gameState.history.length > 0) {
+                currentInstruction = gameState.history[gameState.history.length - 1].instruction + 1;
+            }
+        }
+
+        waitingForClick = false;
+        executeNext();
+    } else {
+        // Not in waiting state - may be resuming after history navigation
+        if (gameState.history.length > 0 && currentInstruction < script.length) {
+            const nextIns = script[currentInstruction];
+            if (nextIns) {
+                executeInstruction(nextIns);
+            }
+        } else if (currentInstruction >= script.length) {
+            console.log('Script has ended');
+        } else {
+            console.warn('doNext called but not in valid state');
+        }
+    }
+}
+
+function jumpToLabel(label) {
+    if (!label) return;
+    const targetIndex = script.findIndex(item => item.type === 'label' && item.name === label);
+    if (targetIndex !== -1) {
+        currentInstruction = targetIndex + 1;
+        waitingForClick = false;
+        executeNext();
+    } else {
+        console.error('Label not found:', label);
+    }
+}
+
+function jumpToScenarioLabel(file, label) {
+    label = cleanLabelName(label);
+    if (!file) {
+        jumpToLabel(label);
+        return;
+    }
+    loadExternalScenario(file).then(newInstrs => {
+        script = newInstrs;
+        // 跨文件跳转时停止当前 BGM
+        if (typeof stopBgm === 'function') stopBgm({fadeout: true, time: 500});
+        const ti = label ? script.findIndex(item => item.type === 'label' && item.name === label) : 0;
+        currentInstruction = ti !== -1 ? ti + 1 : 0;
+        waitingForClick = false;
+        executeNext();
+    }).catch(() => {
+        console.error('jumpToScenarioLabel failed:', file, label);
+    });
+}
+
+function engineSleepGame(opt) {
+    opt = opt || {};
+    if (!opt.file) {
+        console.warn('sleepgame: missing file');
+        return;
+    }
+    sleepStack.push({script: script, index: currentInstruction});
+    jumpToScenarioLabel(opt.file, opt.label || '');
+}
+
+function engineAwakeGame() {
+    if (sleepStack.length) {
+        const frame = sleepStack.pop();
+        script = frame.script;
+        currentInstruction = frame.index;
+        executeNext();
+    } else {
+        console.warn('awakegame: sleep stack empty');
+        currentInstruction++;
+        executeNext();
+    }
+}
+
+function backToTitle() {
+    jumpToScenarioLabel(titleScenarioFile, '');
+}
+
+function toggleFullscreen() {
+    if (document.fullscreenElement) {
+        document.exitFullscreen && document.exitFullscreen();
+    } else {
+        document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    }
+}
+
+function isAnyOverlayOpen() {
+    const visible = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return false;
+        const s = getComputedStyle(el);
+        if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+        if (el.style.display === 'none') return false;
+        if (el.offsetParent === null && s.position !== 'fixed') return false;
+        // 对于 fixed 覆盖层，offsetParent 可能为 null，故额外判断
+        if (s.position === 'fixed' && (s.display === 'none' || s.opacity === '0')) return false;
+        return true;
+    };
+    if (document.querySelector('.settings-panel') && visible('.settings-panel')) return true;
+    if (document.querySelector('#video-overlay') && visible('#video-overlay')) return true;
+    // 背景视频不应阻止点击（仅阻止全屏覆盖视频）
+    if (document.querySelector('video:not(#bg-video)') && visible('video:not(#bg-video)')) return true;
+    // 自定义 HUD（hud-layer）：仅在显式 block=true 时阻断对话，否则允许继续下一句
+    // Custom HUD (hud-layer): only blocks dialogue when block=true is set, otherwise advancing is allowed
+    {
+        const hud = document.getElementById('hud-layer');
+        if (hud && hud.style.display !== 'none' && hud.dataset.blocking === 'true') return true;
+    }
+    if (document.getElementById('history-panel') && document.getElementById('history-panel').style.display !== 'none') return true;
+    if (document.querySelector('.title-screen') && visible('.title-screen')) return true;
+    if (document.getElementById('mask-overlay') && parseFloat(getComputedStyle(document.getElementById('mask-overlay')).opacity) > 0) return true;
+    if (document.querySelector('.qte-overlay')) return true;
+    if (document.querySelector('.input-overlay')) return true;
+    if (document.querySelector('.cg-gallery')) return true;
+    if (document.querySelector('.custom-screen') && document.getElementById('screen-layer') && document.getElementById('screen-layer').style.display !== 'none' && document.getElementById('screen-layer').dataset.blocking === 'true') return true;
+    return false;
+}
+
+function toggleSkipMode() {
+    gameState.skipMode = !gameState.skipMode;
+    console.log('Skip mode:', gameState.skipMode);
+
+    if (gameState.skipMode) {
+        // Complete current line if typing
+        if (isTyping) {
+            if (typingTimer) clearTimeout(typingTimer);
+            messageBox.textContent = fullMessage;
+            isTyping = false;
+            finishSayLine();
+        }
+        // Start auto-skipping
+        skipNext();
+    } else {
+        // Cancel skip mode
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
+    }
+}
+
+function skipNext() {
+    if (!gameState.skipMode) return;
+
+    if (currentInstruction < script.length) {
+        doNext();
+    }
+
+    // Stops when skip was cancelled (e.g. a choice was reached) or script ended
+    if (gameState.skipMode && currentInstruction < script.length) {
+        skipTimer = setTimeout(skipNext, 100);
+    } else {
+        gameState.skipMode = false;
+        if (skipTimer) {
+            clearTimeout(skipTimer);
+            skipTimer = null;
+        }
+    }
+}
