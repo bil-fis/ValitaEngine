@@ -3600,13 +3600,13 @@ function showCharacter(name, option) {
         if (wasShown && (option.cross || option.time > 0)) {
             const time = option.time || 300;
             const clone = charWrapper.cloneNode(true);
-            clone.removeAttribute('id');  // 避免重复 id
             clone.querySelector('.character-img').src = newSrc;
             clone.style.opacity = '0';
             clone.style.transition = 'opacity ' + time + 'ms ease';
             charWrapper.parentElement.appendChild(clone);
             void clone.offsetWidth;
-            // 新旧同时淡变
+            // 旧元素去掉 id，克隆保留 id，旧淡出新淡入
+            charWrapper.removeAttribute('id');
             charWrapper.style.transition = 'opacity ' + time + 'ms ease';
             charWrapper.style.opacity = '0';
             clone.style.opacity = '1';
