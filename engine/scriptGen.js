@@ -76,6 +76,54 @@ function build() {
 }
 
 // =============================================================================
+// SCRIPT CONTEXT MANAGEMENT (immediate actions, not buffered)
+// =============================================================================
+
+/**
+ * 注册脚本上下文（直接调用引擎 defineScript）。
+ * @param {string} name - 上下文名称
+ * @param {Array} [instructions] - 指令数组（不传则用当前 buffer 构建）
+ */
+function defineScript(name, instructions) {
+    const instrs = instructions || build();
+    if (typeof window.defineScript === 'function') {
+        window.defineScript(name, instrs);
+    }
+}
+
+/**
+ * 切换到指定脚本上下文（直接调用引擎 goScript）。
+ * @param {string} name - 目标上下文名
+ * @param {string} [label] - 可选标签名
+ */
+function goScript(name, label) {
+    if (typeof window.goScript === 'function') {
+        window.goScript(name, label);
+    }
+}
+
+/**
+ * 加载 HTML 页面为独立上下文（直接调用引擎 loadPage）。
+ * @param {string} name - 上下文名称
+ * @param {string} url - HTML 文件 URL
+ * @param {Object} [options] - { data, onLoad }
+ */
+function loadPage(name, url, options) {
+    if (typeof window.loadPage === 'function') {
+        window.loadPage(name, url, options);
+    }
+}
+
+/**
+ * 关闭当前页面，回到上一页（直接调用引擎 closePage）。
+ */
+function closePage() {
+    if (typeof window.closePage === 'function') {
+        window.closePage();
+    }
+}
+
+// =============================================================================
 // CHARACTER REGISTRATION
 // =============================================================================
 

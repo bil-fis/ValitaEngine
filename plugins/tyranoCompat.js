@@ -196,6 +196,22 @@
         if (typeof backToTitle === 'function') backToTitle();
     });
 
+    // Tyrano sleepgame / awakegame → 多脚本上下文 goScript / closePage
+    registerInstructionHandler('sleepgame', function (ins) {
+        if (typeof goScript === 'function') {
+            goScript(ins.file || ins.label || 'sub', ins.label);
+        } else if (typeof engineSleepGame === 'function') {
+            engineSleepGame({ file: ins.file, label: ins.label });
+        }
+    });
+    registerInstructionHandler('awakegame', function () {
+        if (typeof closePage === 'function') {
+            closePage();
+        } else {
+            Advance();
+        }
+    });
+
     // Tyrano 消息窗口显隐 → 引擎原生 showDialogBox / hideDialogBox
     registerInstructionHandler('hidemessage', function () {
         if (typeof hideDialogBox === 'function') hideDialogBox(); Advance();

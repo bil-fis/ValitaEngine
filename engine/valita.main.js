@@ -416,6 +416,187 @@ let sleepStack = [];
 // Title scenario file name (jump target for backtitle / menu title action). Overridable.
 let titleScenarioFile = 'title_screen.ks';
 
+// ---- 脚本上下文管理 (Script Context Management) ----
+// 每个页面/场景拥有独立的脚本上下文，通过 goScript() 切换。
+// scriptContexts: { name: { script, index, callStack, sleepStack, type, container, previous, onEnter, onLeave } }
+// activeContext: 当前活跃的上下文名
+// Each page / scene has its own independent script context, switched via goScript().
+let scriptContexts = {};
+let activeContext = null;
+
+/**
+ * 注册一个脚本上下文（指令数组）。
+ * Defines a named script context with an instruction array.
+ * @param {string} name - 上下文名称
+ * @param {Array} instructions - 指令数组
+ */
+function defineScript(name, instructions) {
+    scriptContexts[name] = {
+        script: instructions || [],
+        index: 0,
+        callStack: [],
+        sleepStack: [],
+        type: 'script',
+        container: null,
+        previous: null,
+        onEnter: null,
+        onLeave: null
+    };
+    if (!activeContext) {
+        activeContext = name;
+        script = scriptContexts[name].script;
+        currentInstruction = 0;
+        callStack = [];
+        sleepStack = [];
+    }
+}
+
+/**
+ * 切换到指定脚本上下文（保存当前状态，加载目标状态）。
+ * Switches to a named script context (saves current, loads target).
+ * @param {string} name - 目标上下文名
+ * @param {string} [label] - 可选标签名，跳转到该标签
+ */
+function goScript(name, label) {
+    // 保存当前上下文
+    if (activeContext && scriptContexts[activeContext]) {
+        const current = scriptContexts[activeContext];
+        current.script = script;
+        current.index = currentInstruction;
+        current.callStack = callStack.slice();
+        current.sleepStack = sleepStack.slice();
+        if (current.onLeave) current.onLeave();
+    }
+
+    const ctx = scriptContexts[name];
+    if (!ctx) { console.error('goScript: context not found:', name); return; }
+
+    ctx.previous = activeContext;
+    activeContext = name;
+    script = ctx.script;
+    currentInstruction = label
+        ? script.findIndex(i => i.type === 'label' && i.name === label) + 1
+        : ctx.index;
+    callStack = ctx.callStack.slice();
+    sleepStack = ctx.sleepStack.slice();
+    waitingForClick = false;
+
+    if (ctx.onEnter) ctx.onEnter();
+
+    if (ctx.type === 'script' && script.length > 0) {
+        executeNext();
+    }
+}
+
+/**
+ * 关闭当前页面，回到上一个上下文。
+ * Closes the current page and returns to the previous context.
+ */
+function closePage() {
+    const ctx = scriptContexts[activeContext];
+    if (ctx && ctx.previous) {
+        goScript(ctx.previous);
+    }
+}
+
+/**
+ * 加载 HTML 页面为独立上下文。
+ * Loads an HTML page as a separate script context.
+ * @param {string} name - 上下文名称
+ * @param {string} url - HTML 文件 URL
+ * @param {Object} [options] - { data: 模板数据, onLoad: 加载完成回调 }
+ */
+function loadPage(name, url, options) {
+    options = options || {};
+    // 创建上下文占位
+    scriptContexts[name] = {
+        script: [],
+        index: 0,
+        callStack: [],
+        sleepStack: [],
+        type: 'html',
+        container: null,
+        previous: activeContext,
+        onEnter: null,
+        onLeave: null
+    };
+
+    fetch(url).then(r => r.text()).then(html => {
+        const ctx = scriptContexts[name];
+        const container = document.createElement('div');
+        container.id = 'page-' + name;
+        container.style.cssText = 'position:fixed;inset:0;z-index:1000;display:none;overflow:auto;';
+        document.body.appendChild(container);
+
+        // 渲染模板数据（如果有）
+        let rendered = html;
+        if (options.data && typeof $ !== 'undefined' && $.templates) {
+            try {
+                const tmpl = $.templates(rendered);
+                rendered = tmpl.render(options.data);
+            } catch (e) {}
+        }
+        container.innerHTML = rendered;
+
+        ctx.container = container;
+        ctx.onEnter = function () { container.style.display = 'block'; };
+        ctx.onLeave = function () { container.style.display = 'none'; };
+
+        // 执行页面内 <script>
+        container.querySelectorAll('script').forEach(function (s) {
+            try { new Function(s.textContent)(); } catch (e) {}
+        });
+
+        // 绑定 Tyrano 通用 CSS 钩子
+        bindPageHooks(container, name);
+
+        if (options.onLoad) options.onLoad(container);
+        console.log('loadPage: loaded', name, url);
+    });
+
+    goScript(name);
+}
+
+/**
+ * 绑定页面内 Tyrano 通用 CSS 类钩子到引擎动作。
+ * Binds Tyrano CSS class hooks in a page container to engine actions.
+ */
+function bindPageHooks(container, pageName) {
+    // 关闭按钮
+    container.querySelectorAll('.menu_close').forEach(function (el) {
+        el.addEventListener('click', function () { closePage(); });
+    });
+    // 存档按钮
+    container.querySelectorAll('.menu_save').forEach(function (el) {
+        el.addEventListener('click', function () {
+            if (typeof saveGame === 'function') saveGame();
+            closePage();
+        });
+    });
+    // 读档按钮
+    container.querySelectorAll('.menu_load').forEach(function (el) {
+        el.addEventListener('click', function () {
+            if (typeof loadGame === 'function') loadGame();
+            closePage();
+        });
+    });
+    // 回标题
+    container.querySelectorAll('.menu_back_title').forEach(function (el) {
+        el.addEventListener('click', function () {
+            if (typeof backToTitle === 'function') backToTitle();
+        });
+    });
+    // 存档槽点击（读档/存档）
+    container.querySelectorAll('.save_list_item').forEach(function (el) {
+        el.addEventListener('click', function () {
+            var num = el.getAttribute('data-num');
+            if (pageName === 'load' && typeof loadGame === 'function') loadGame();
+            else if (pageName === 'save' && typeof saveGame === 'function') saveGame();
+            closePage();
+        });
+    });
+}
+
 // Typewriter Effect State
 let isTyping = false;      // Flag indicating if text is being typed
 let typingTimer = null;    // Timer for typewriter effect
@@ -5164,4 +5345,9 @@ window.ve = {
     sleepGame: engineSleepGame, awakeGame: engineAwakeGame,
     jumpToScenarioLabel: jumpToScenarioLabel, handleButtonAction: handleButtonAction,
     backToTitle: backToTitle, toggleFullscreen: toggleFullscreen,
+    // ---- 脚本上下文管理 ----
+    defineScript: defineScript, goScript: goScript,
+    loadPage: loadPage, closePage: closePage,
+    getActiveContext: () => activeContext,
+    getContexts: () => scriptContexts,
 };
