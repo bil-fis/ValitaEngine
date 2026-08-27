@@ -3572,8 +3572,9 @@ function showCharacter(name, option) {
         }
     } else {
         const charImg = charWrapper.querySelector('.character-img');
-        if (option.cross) {
-            fadeSwapElement(charImg, resolveResourceUrl(imgUrl, fgPrefix), option.time);
+        // time > 0 或 cross 时使用淡入淡出动画
+        if (option.cross || option.time > 0) {
+            fadeSwapElement(charImg, resolveResourceUrl(imgUrl, fgPrefix), option.time || 300);
         } else {
             charImg.src = resolveResourceUrl(imgUrl, fgPrefix);
         }
@@ -4930,10 +4931,12 @@ function moveCharWithEasing(name, option) {
         const startTime = performance.now();
         const easingFunc = Easing[option.effect] || Easing.linear;
 
-        const startLeft = parseFloat(wrapper.style.left) || 0;
-        const targetLeft = option.left !== undefined ? parseFloat(option.left) : startLeft;
-        const startTop = parseFloat(wrapper.style.top) || 0;
-        const targetTop = option.top !== undefined ? parseFloat(option.top) : startTop;
+        // 使用 getComputedStyle 获取像素值，避免百分比→数字错误
+        const cs = getComputedStyle(wrapper);
+        const startLeft = parseFloat(cs.left) || 0;
+        const targetLeft = option.left !== undefined ? scaleCoord(option.left, true) : startLeft;
+        const startTop = parseFloat(cs.top) || 0;
+        const targetTop = option.top !== undefined ? scaleCoord(option.top, false) : startTop;
         const startWidth = wrapper.offsetWidth || 0;
         const targetWidth = option.width !== undefined ? parseFloat(option.width) : startWidth;
         const startHeight = wrapper.offsetHeight || 0;

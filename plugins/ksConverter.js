@@ -705,8 +705,7 @@
             if (pm.cross !== undefined) option.cross = bool(pm.cross, false);
             if (pm.costume) option.costume = pm.costume;
             if (pm.position) option.position = pm.position;
-            // 默认居中
-            if (!option.position && option.left === undefined) option.position = 'center';
+            // 引擎默认居中，此处不设默认值以保持 chara_mod 位置
             out.push(Instruction('showCharacter', {name: name, option: option}));
             return out;
         },
