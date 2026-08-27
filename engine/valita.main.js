@@ -1422,6 +1422,7 @@ function jumpToLabel(label) {
     const targetIndex = script.findIndex(item => item.type === 'label' && item.name === label);
     if (targetIndex !== -1) {
         currentInstruction = targetIndex + 1;
+        waitingForClick = false;
         executeNext();
     } else {
         console.error('Label not found:', label);
@@ -1445,6 +1446,7 @@ function jumpToScenarioLabel(file, label) {
         script = newInstrs;
         const ti = label ? script.findIndex(item => item.type === 'label' && item.name === label) : 0;
         currentInstruction = ti !== -1 ? ti + 1 : 0;
+        waitingForClick = false;
         executeNext();
     }).catch(() => {
         console.error('jumpToScenarioLabel failed:', file, label);
@@ -5024,9 +5026,11 @@ function playVideo(option, onComplete) {
     // 结束回调（结束/失败/点击跳过 只触发一次）
     // Finish callback (end / error / click-to-skip, fired once).
     let finished = false;
+    let videoTimeout = null;
     const finish = function () {
         if (finished) return;
         finished = true;
+        if (videoTimeout) clearTimeout(videoTimeout);
         engineStopVideo();
         if (typeof onComplete === 'function') onComplete();
     };
@@ -5049,6 +5053,13 @@ function playVideo(option, onComplete) {
     // 静音回退：自动播放被拦截时先静音播放，用户交互后恢复音量
     // Muted fallback: if autoplay is blocked, play muted then restore after gesture.
     safePlay(v, true);
+    // 超时回退：3 秒内未开始播放则跳过（避免 autoplay 被拦截导致脚本卡住）
+    videoTimeout = setTimeout(function () {
+        if (!finished && v.currentTime === 0 && v.readyState < 3) {
+            console.warn('Video autoplay timeout, skipping');
+            finish();
+        }
+    }, 3000);
 }
 
 function engineStopVideo() {
