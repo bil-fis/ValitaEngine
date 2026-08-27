@@ -1809,6 +1809,8 @@ function cleanLabelName(label) {
 function clearUiButtons() {
     const uiLayer = document.getElementById('ui-layer');
     if (uiLayer) uiLayer.innerHTML = '';
+    const fixLayer = document.getElementById('fix-layer');
+    if (fixLayer) fixLayer.innerHTML = '';
 }
 
 /**
