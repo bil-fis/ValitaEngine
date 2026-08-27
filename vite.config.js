@@ -54,7 +54,7 @@ export default defineConfig({
           ['src/assets/img/controls/save.png', 'dist/engine/img/controls/save.png'],
           ['src/assets/img/controls/load.png', 'dist/engine/img/controls/load.png'],
           ['src/assets/img/controls/quit.png', 'dist/engine/img/controls/quit.png'],
-          ['engine/languages/zh-CN.js', 'dist/engine/languages/zh-CN.js'],
+          ['src/languages/zh-CN.js', 'dist/engine/languages/zh-CN.js'],
         ];
         files.forEach(([src, dest]) => {
           const dir = resolve(__dirname, dest).replace(/[\\/][^\\/]+$/, '');
