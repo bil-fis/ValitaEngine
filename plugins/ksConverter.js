@@ -1410,10 +1410,20 @@
             return [Instruction('plugin', {name: pm.name || ''})];
         },
         // 主题插件注入的宏（add_theme_button 等）：若插件已加载则由其定义；
-        // 此处作为兜底空实现，避免插件未加载时报未映射。
-        // Theme-plugin macros: defined by the plugin when loaded; no-op fallback.
+        // 此处提供默认实现：生成标准 role 按钮，保证插件未加载时功能可用。
+        // Theme-plugin macros: defined by the plugin when loaded; this fallback
+        // generates standard role buttons so the game remains functional.
         add_theme_button: function () {
-            return [];
+            const btns = [
+                { role: 'auto',    x: 825,  y: 475 },
+                { role: 'skip',    x: 880,  y: 475 },
+                { role: 'backlog', x: 935,  y: 475 },
+                { role: 'menu',    x: 990,  y: 475 },
+                { role: 'window',  x: 1045, y: 475 },
+            ];
+            return btns.map(function (b) {
+                return Instruction('button', { options: { role: b.role, x: b.x, y: b.y, fix: 'true' } });
+            });
         },
         // 加载外部 CSS / JS（Tyrano loadcss/loadjs）
         loadcss: function (pm) {
