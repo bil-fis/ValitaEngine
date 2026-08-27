@@ -1,0 +1,24 @@
+{
+  "app": {
+    "name": "Valita Engine",
+    "version": "0.0.1",
+    "window": {
+      "width": 1280,
+      "height": 720,
+      "resizable": true
+    }
+  },
+  "plugins": [
+    "plugins/ksConverter.js",
+    "plugins/tyranoCompat.js"
+  ],
+  "resource": {
+    "bgPrefix": "./data/bgimage/",
+    "fgPrefix": "./data/fgimage/",
+    "bgmPrefix": "./data/bgm/",
+    "voicePrefix": "./data/sound/voice/",
+    "sndPrefix": "./data/sound/",
+    "videoPrefix": "./data/video/",
+    "imagePrefix": "./data/image/"
+  }
+}

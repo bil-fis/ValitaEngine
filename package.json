@@ -1,0 +1,36 @@
+{
+  "name": "valitaengine",
+  "version": "0.0.1",
+  "description": "A lightweight, browser-based visual novel engine for creating interactive story games.",
+  "keywords": [
+    "Valita",
+    "ValitaEngine",
+    "Valita",
+    "Engine",
+    "Tyrano"
+  ],
+  "homepage": "https://github.com/bil-fis/ValitaEngine#readme",
+  "bugs": {
+    "url": "https://github.com/bil-fis/ValitaEngine/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bil-fis/ValitaEngine.git"
+  },
+  "license": "Apache-2.0",
+  "author": "林晚晚ss",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "electron": "^44.0.0"
+  },
+  "main": "index.js",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2"
+  },
+  "type": "module"
+}
