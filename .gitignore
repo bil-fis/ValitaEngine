@@ -27,3 +27,6 @@ npm-debug.log*
 # Environment files
 .env
 .env.local
+
+# 测试文件不能提交！！！！！
+demo/
