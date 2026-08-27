@@ -5160,6 +5160,17 @@ function engineLensMoveBg(option) {
 // ---- Video -----------------------------------------------------------------
 function playVideo(option, onComplete) {
     option = option || {};
+    var url = option.url || '';
+    var resolvedUrl = resolveResourceUrl(url, ResourceConfig.videoPrefix);
+
+    // OGV 格式直接使用 OGVPlayer 解码
+    if (/\.ogv$/i.test(url) && typeof window.OGVPlayer === 'function') {
+        playOGV(resolvedUrl, option, function () {
+            if (typeof onComplete === 'function') onComplete();
+        });
+        return;
+    }
+
     if (!videoOverlayEl) {
         videoOverlayEl = document.createElement('video');
         videoOverlayEl.id = 'video-overlay';
@@ -5172,8 +5183,6 @@ function playVideo(option, onComplete) {
     if (vol > 1) vol = vol / 100
     v.volume = vol;
 
-    // 结束回调（结束/失败/点击跳过 只触发一次）
-    // Finish callback (end / error / click-to-skip, fired once).
     let finished = false;
     let videoTimeout = null;
     const finish = function () {
@@ -5185,32 +5194,20 @@ function playVideo(option, onComplete) {
     };
     v.onended = finish;
     v.onerror = function () {
-        // OGV 格式回退：尝试用 OGVPlayer 解码
-        var url = option.url || '';
-        if (/\.ogv$/i.test(url) && typeof window.OGVPlayer === 'function') {
-            console.log('Trying OGVPlayer for:', url);
-            playOGV(url, option, finish);
-            return;
-        }
         console.warn('Video failed to load, closing overlay');
         finish();
     };
-    // 点击屏幕跳过视频（Tyrano movie skip）
-    // Click screen to skip the video (Tyrano movie skip).
     v.onclick = function () {
         if (option.skip !== false) finish();
     };
 
-    v.src = resolveResourceUrl(option.url, ResourceConfig.videoPrefix);
+    v.src = resolvedUrl;
     v.loop = !!option.loop;
     v.controls = false;
     v.muted = option.muted ? true : (!!gameState.isMuted);
     v.style.display = 'block';
     v.style.pointerEvents = 'auto';
-    // 静音回退：自动播放被拦截时先静音播放，用户交互后恢复音量
-    // Muted fallback: if autoplay is blocked, play muted then restore after gesture.
     safePlay(v, true);
-    // 超时回退：3 秒内未开始播放则跳过（避免 autoplay 被拦截导致脚本卡住）
     videoTimeout = setTimeout(function () {
         if (!finished && v.currentTime === 0 && v.readyState < 3) {
             console.warn('Video autoplay timeout, skipping');
@@ -5230,11 +5227,11 @@ function engineStopVideo() {
     }
     // 清理 OGV canvas
     var ogvCanvas = document.getElementById('ogv-canvas');
-    if (ogvCanvas) { ogvCanvas.style.display = 'none'; }
+    if (ogvCanvas) { ogvCanvas.style.display = 'none'; ogvCanvas.onclick = null; }
 }
 
 /**
- * 使用 OGVPlayer 播放 OGV 视频（Chrome/Edge 不支持原生 OGV）
+ * 使用 OGVPlayer 解码并播放 OGV 视频，音画同步由 OGVPlayer 内部处理。
  */
 function playOGV(url, option, finish) {
     try {
@@ -5243,11 +5240,16 @@ function playOGV(url, option, finish) {
         if (!canvas) {
             canvas = document.createElement('canvas');
             canvas.id = 'ogv-canvas';
-            canvas.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;object-fit:contain;';
+            canvas.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;cursor:pointer;';
             document.body.appendChild(canvas);
         }
         canvas.style.display = 'block';
-        player.src = resolveResourceUrl(url, ResourceConfig.videoPrefix);
+        player.src = url;
+        // 音量
+        var vol = option.volume !== undefined ? option.volume : 1;
+        if (vol > 1) vol = vol / 100;
+        player.volume = vol;
+        // 事件
         player.addEventListener('ended', function () {
             canvas.style.display = 'none';
             finish();
@@ -5264,11 +5266,13 @@ function playOGV(url, option, finish) {
                 finish();
             }
         };
-        // 渲染到 canvas
+        // 渲染帧到 canvas（OGVPlayer 内部处理音画同步）
         var renderFrame = function () {
             if (canvas.style.display === 'none') return;
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+            if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
             var ctx = canvas.getContext('2d');
             if (player.currentFrame) {
                 ctx.drawImage(player.currentFrame, 0, 0, canvas.width, canvas.height);
