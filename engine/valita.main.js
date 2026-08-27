@@ -1145,9 +1145,11 @@ function createContent() {
         if (e.target.closest('.title-screen')) return;
         if (e.target.closest('#history-panel')) return;
         if (e.target.closest('.choice-container')) return;
-        // 有可见交互按钮时不推进空白点击（按钮自带处理）
-        var hasVisibleBtn = document.querySelector('.glink-button, #ui-layer img, #fix-layer img');
-        if (hasVisibleBtn && hasVisibleBtn.offsetParent !== null) return;
+        // 有菜单按钮时，空白点击不推进（按钮自带处理）
+        if (waitingForClick) {
+            var hasBtn = document.querySelector('.glink-button, #ui-layer img, #fix-layer img');
+            if (hasBtn && hasBtn.offsetParent !== null) return;
+        }
         doNext();
     });
 
