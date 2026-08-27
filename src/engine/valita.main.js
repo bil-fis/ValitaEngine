@@ -3059,14 +3059,21 @@ function quitGame() {
  * Loads a background image to the primary layer
  * @param {string} url - URL of the background image
  */
+var bgTimer = null;
+
 function loadBackground(url, method = 'fadeIn', time = 1000) {
     const bImg = document.getElementById("background");
     if (!bImg) { console.error("Background element not found."); return; }
     url = resolveResourceUrl(url, ResourceConfig.bgPrefix);
+    // 取消上一个未完成的切换
+    if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
+    bImg.onload = null;
+    bImg.onerror = null;
     // 淡出到黑 → 切换图片 → 淡入
     bImg.style.transition = 'opacity ' + (time / 2) + 'ms ease';
     bImg.style.opacity = '0';
-    setTimeout(function () {
+    bgTimer = setTimeout(function () {
+        bgTimer = null;
         bImg.src = url;
         var fadeIn = function () {
             bImg.style.opacity = '1';
