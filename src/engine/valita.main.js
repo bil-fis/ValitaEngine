@@ -3596,46 +3596,29 @@ function showCharacter(name, option) {
     } else {
         const charImg = charWrapper.querySelector('.character-img');
         const newSrc = resolveResourceUrl(imgUrl, fgPrefix);
-        // Tyrano 双缓冲：克隆 + 交叉淡入淡出（cross=true 同时，cross=false 先后）
+        // Tyrano 双缓冲：克隆 + 交叉淡入淡出
         if (wasShown && (option.cross || option.time > 0)) {
             const time = option.time || 300;
             const clone = charWrapper.cloneNode(true);
+            clone.removeAttribute('id');  // 避免重复 id
             clone.querySelector('.character-img').src = newSrc;
             clone.style.opacity = '0';
-            clone.style.zIndex = (parseInt(charWrapper.style.zIndex) || 0) + 1 + '';
+            clone.style.transition = 'opacity ' + time + 'ms ease';
             charWrapper.parentElement.appendChild(clone);
             void clone.offsetWidth;
-            if (option.cross !== false) {
-                // cross=true: 新旧同时淡变
-                clone.style.transition = 'opacity ' + time + 'ms ease';
-                charWrapper.style.transition = 'opacity ' + time + 'ms ease';
-                charWrapper.style.opacity = '0';
-                clone.style.opacity = '1';
-            } else {
-                // cross=false: 旧先淡出，再新淡入
-                charWrapper.style.transition = 'opacity ' + (time / 2) + 'ms ease';
-                charWrapper.style.opacity = '0';
-                clone.style.transition = 'opacity ' + (time / 2) + 'ms ease';
-            }
+            // 新旧同时淡变
+            charWrapper.style.transition = 'opacity ' + time + 'ms ease';
+            charWrapper.style.opacity = '0';
+            clone.style.opacity = '1';
             return new Promise(function (resolve) {
                 var done = false;
                 var onEnd = function () {
                     if (done) return; done = true;
-                    charWrapper.remove();
+                    if (charWrapper.parentElement) charWrapper.remove();
                     clone.style.transition = '';
                     resolve();
                 };
-                if (option.cross === false) {
-                    charWrapper.addEventListener('transitionend', function () {
-                        charWrapper.remove();
-                        void clone.offsetWidth;
-                        clone.style.opacity = '1';
-                        clone.addEventListener('transitionend', onEnd, { once: true });
-                        setTimeout(function () { onEnd(); }, time + 200);
-                    }, { once: true });
-                } else {
-                    clone.addEventListener('transitionend', onEnd, { once: true });
-                }
+                clone.addEventListener('transitionend', onEnd, { once: true });
                 setTimeout(function () { onEnd(); }, time + 200);
             });
         }
