@@ -1,15 +1,15 @@
 (async function () {
     // 资源路径前缀（按资源类型）
     // Resource path prefixes (per resource type)
-    window.ResourceConfig = {
-        bgPrefix: './demo/out/data/bgimage/',
-        fgPrefix: './demo/out/data/fgimage/',
-        bgmPrefix: './demo/out/data/bgm/',
-        voicePrefix: './demo/out/data/sound/voice/',
-        sndPrefix: './demo/out/data/sound/',
-        videoPrefix: './demo/out/data/video/',
-        imagePrefix: './demo/out/data/image/'
-    };
+    if (window.ResourceConfig) {
+        window.ResourceConfig.bgPrefix = './demo/out/data/bgimage/';
+        window.ResourceConfig.fgPrefix = './demo/out/data/fgimage/';
+        window.ResourceConfig.bgmPrefix = './demo/out/data/bgm/';
+        window.ResourceConfig.voicePrefix = './demo/out/data/sound/voice/';
+        window.ResourceConfig.sndPrefix = './demo/out/data/sound/';
+        window.ResourceConfig.videoPrefix = './demo/out/data/video/';
+        window.ResourceConfig.imagePrefix = './demo/out/data/image/';
+    }
 
     // 数据目录前缀（Config.tjs / KeyConfig.js / 字体等）
     window.dataPrefix = './demo/out/data/';

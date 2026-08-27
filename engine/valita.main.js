@@ -575,13 +575,13 @@ function loadPage(name, url, options) {
         container.style.cssText = 'position:fixed;inset:0;z-index:1000;display:none;overflow:auto;';
         document.body.appendChild(container);
 
-        // 渲染模板数据（如果有）
+        // 渲染模板数据（JsRender 模板）
         let rendered = html;
-        if (options.data && typeof $ !== 'undefined' && $.templates) {
+        if (typeof $ !== 'undefined' && $.templates) {
             try {
                 const tmpl = $.templates(rendered);
-                rendered = tmpl.render(options.data);
-            } catch (e) {}
+                rendered = tmpl.render(options.data || {});
+            } catch (e) { /* 渲染失败则保留原始 HTML */ }
         }
         container.innerHTML = rendered;
 
@@ -697,7 +697,7 @@ window.onload = () => {
 
     // Initial UI state setup
     hideDialogBox();
-    toggleControlBar();
+    hideMenuButton();  // 控制栏默认隐藏，由 showmenubutton 显示
 };
 
 /**
@@ -1276,14 +1276,13 @@ let keyboardEnabled = true;
 let fixedButtons = [];
 
 function hideMenuButton() {
-    // 只隐藏设置按钮，不隐藏整个控制栏
-    const btn = document.querySelector('.control-bar [data-id="settings"]');
-    if (btn) btn.style.display = 'none';
+    var bar = document.querySelector('.control-bar');
+    if (bar) bar.style.display = 'none';
 }
 
 function showMenuButton() {
-    const btn = document.querySelector('.control-bar [data-id="settings"]');
-    if (btn) btn.style.display = '';
+    var bar = document.querySelector('.control-bar');
+    if (bar) bar.style.display = '';
 }
 
 function stopKeyconfig() {
