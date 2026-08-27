@@ -3061,26 +3061,23 @@ function quitGame() {
  */
 function loadBackground(url, method = 'fadeIn', time = 1000) {
     const bImg = document.getElementById("background");
-    if (!bImg) {
-        console.error("Background element not found. Run createContent() first");
-        return;
-    }
+    if (!bImg) { console.error("Background element not found."); return; }
     url = resolveResourceUrl(url, ResourceConfig.bgPrefix);
-    bImg.src = url;
-    // 多样化过渡：先移除旧动画类，强制回流后重新添加
-    const classes = ['bg-transition', 'fade-in', 'fade-in-left', 'fade-in-up', 'crossfade', 'slide-left', 'slide-up', 'slide-right', 'slide-down'];
-    bImg.classList.remove.apply(bImg.classList, classes);
-    bImg.style.animation = '';
-    void bImg.offsetWidth; // 强制回流
-    if (method && method !== 'none') {
-        const methodClass = (method === 'fadeIn') ? 'fade-in'
-            : (method === 'fadeInLeft') ? 'fade-in-left'
-                : (method === 'fadeInUp') ? 'fade-in-up'
-                    : (method === 'crossfade') ? 'crossfade'
-                        : method; // 允许自定义类名
-        bImg.style.animationDuration = time + 'ms';
-        bImg.classList.add('bg-transition', methodClass);
-    }
+    // 淡出到黑 → 切换图片 → 淡入
+    bImg.style.transition = 'opacity ' + (time / 2) + 'ms ease';
+    bImg.style.opacity = '0';
+    setTimeout(function () {
+        bImg.src = url;
+        var fadeIn = function () {
+            bImg.style.opacity = '1';
+        };
+        if (bImg.complete) {
+            requestAnimationFrame(fadeIn);
+        } else {
+            bImg.onload = fadeIn;
+            bImg.onerror = fadeIn;
+        }
+    }, time / 2);
 }
 
 /**
@@ -3591,11 +3588,39 @@ function showCharacter(name, option) {
         }
     } else {
         const charImg = charWrapper.querySelector('.character-img');
-        // time > 0 或 cross 时使用淡入淡出动画
+        const newSrc = resolveResourceUrl(imgUrl, fgPrefix);
+        // Tyrano 双缓冲：chara_mod 时克隆元素，旧淡出+新淡入
+        if (wasShown && (option.cross || option.time > 0)) {
+            const time = option.time || 300;
+            const clone = charWrapper.cloneNode(true);
+            clone.querySelector('.character-img').src = newSrc;
+            clone.style.opacity = '0';
+            clone.style.transition = 'opacity ' + (time / 2) + 'ms ease';
+            clone.style.zIndex = (parseInt(charWrapper.style.zIndex) || 0) + 1 + '';
+            charWrapper.parentElement.appendChild(clone);
+            charWrapper.style.transition = 'opacity ' + (time / 2) + 'ms ease';
+            charWrapper.style.opacity = '0';
+            // 强制回流后启动动画
+            void clone.offsetWidth;
+            charWrapper.style.opacity = '0';
+            clone.style.opacity = '1';
+            return new Promise(function (resolve) {
+                var done = false;
+                var onEnd = function () {
+                    if (done) return;
+                    done = true;
+                    charWrapper.remove();
+                    clone.style.transition = '';
+                    resolve();
+                };
+                clone.addEventListener('transitionend', onEnd, { once: true });
+                setTimeout(function () { onEnd(); }, time + 200);
+            });
+        }
         if (option.cross || option.time > 0) {
-            fadeSwapElement(charImg, resolveResourceUrl(imgUrl, fgPrefix), option.time || 300);
+            fadeSwapElement(charImg, newSrc, option.time || 300);
         } else {
-            charImg.src = resolveResourceUrl(imgUrl, fgPrefix);
+            charImg.src = newSrc;
         }
         charImg.alt = name + ' - ' + statusName;
     }
