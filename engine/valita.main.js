@@ -2749,6 +2749,8 @@ function isAnyOverlayOpen() {
     };
     if (document.querySelector('.settings-panel') && visible('.settings-panel')) return true;
     if (document.querySelector('#video-overlay') && visible('#video-overlay')) return true;
+    // 背景视频不应阻止点击（仅阻止全屏覆盖视频）
+    if (document.querySelector('video:not(#bg-video)') && visible('video:not(#bg-video)')) return true;
     // 自定义 HUD（hud-layer）：仅在显式 block=true 时阻断对话，否则允许继续下一句
     // Custom HUD (hud-layer): only blocks dialogue when block=true is set, otherwise advancing is allowed
     {
