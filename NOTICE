@@ -63,6 +63,35 @@ Important:
 
 ===========================================================================
 
+4. Vite
+
+Valita Engine uses Vite as its build tool and development server.
+
+Vite: https://vitejs.dev/
+License: MIT
+Copyright (c) 2019-present, Yuxi (Evan) You and Vite contributors
+
+===========================================================================
+
+5. TypeScript
+
+Valita Engine source code is written in TypeScript.
+
+TypeScript: https://www.typescriptlang.org/
+License: Apache 2.0
+
+===========================================================================
+
+6. OGV.js (optional)
+
+Valita Engine supports OGV video playback via the optional OGV.js library.
+
+OGV.js: https://github.com/brion/ogv.js
+License: MIT
+Copyright (c) 2013-2023 Brion Vibber
+
+===========================================================================
+
 Additional Information
 
 - Apache License 2.0 applies to the Valita Engine source code

@@ -43,14 +43,27 @@ Valita Engine is a lightweight, browser-based visual novel engine designed for c
 
 ### Quick Start
 
-1. Clone the repository:
+1. Clone and install:
 ```bash
 git clone https://github.com/bil-fis/ValitaEngine.git
+cd ValitaEngine
+npm install
 ```
 
-2. Open `index.html` in a web browser
+2. Development:
+```bash
+npm run dev     # Vite dev server at http://localhost:3000
+```
 
-3. Create your script in `userscripts/main.js`:
+3. Build:
+```bash
+npm run build   # Output to dist/
+```
+
+4. Documentation:
+```bash
+npm run docs:dev    # VitePress docs at http://localhost:5173
+```
 ```javascript
 reset();
 
