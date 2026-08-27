@@ -1178,13 +1178,19 @@ function createContent() {
     // Ctrl 键按住快进对话，松开停止
     let ctrlSkipActive = false;
     document.addEventListener('keydown', function (e) {
-        if (e.ctrlKey && !e.repeat && !ctrlSkipActive) {
+        if (e.key === 'Control' && !e.repeat && !ctrlSkipActive) {
             ctrlSkipActive = true;
             if (!gameState.skipMode) toggleSkipMode();
         }
     });
     document.addEventListener('keyup', function (e) {
-        if (!e.ctrlKey && ctrlSkipActive) {
+        if (e.key === 'Control' && ctrlSkipActive) {
+            ctrlSkipActive = false;
+            if (gameState.skipMode) toggleSkipMode();
+        }
+    });
+    window.addEventListener('blur', function () {
+        if (ctrlSkipActive) {
             ctrlSkipActive = false;
             if (gameState.skipMode) toggleSkipMode();
         }
@@ -2787,9 +2793,8 @@ function isAnyOverlayOpen() {
  * This function manages both normal progression and history navigation
  */
 function doNext() {
-    // 任何弹出/覆盖层打开时，点击不推进剧情
-    if (isAnyOverlayOpen()) return;
-    // Ignore advance while a choice/branch is awaiting (choices handle their own clicks)
+    // 快进模式不检查覆盖层
+    if (!gameState.skipMode && isAnyOverlayOpen()) return;
     if (gameState.awaitingChoice) return;
 
     if (isTyping) {
