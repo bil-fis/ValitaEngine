@@ -1175,16 +1175,16 @@ function createContent() {
         doNext();
     });
 
-    // Ctrl 键按住快进，松开停止
+    // Ctrl 键按住快进对话，松开停止
     let ctrlSkipActive = false;
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Control' && !e.repeat && !ctrlSkipActive) {
+        if (e.ctrlKey && !e.repeat && !ctrlSkipActive) {
             ctrlSkipActive = true;
             if (!gameState.skipMode) toggleSkipMode();
         }
     });
     document.addEventListener('keyup', function (e) {
-        if (e.key === 'Control' && ctrlSkipActive) {
+        if (!e.ctrlKey && ctrlSkipActive) {
             ctrlSkipActive = false;
             if (gameState.skipMode) toggleSkipMode();
         }
@@ -3447,12 +3447,16 @@ function setCharacter(name, option) {
 function fadeSwapElement(el, newSrc, time) {
     if (!el) return;
     time = time || 300;
+    // 移除旧事件，确保多次调用正常
+    el.onload = null;
+    el.onerror = null;
+    // 先淡出
     el.style.transition = 'opacity ' + (time / 2) + 'ms ease';
     el.style.opacity = '0';
-    setTimeout(() => {
+    setTimeout(function () {
         el.src = newSrc;
-        // 等新图加载后再淡入，避免闪烁
-        const fadeIn = () => {
+        // 等新图加载后淡入
+        var fadeIn = function () {
             el.style.opacity = '1';
         };
         if (el.complete) {

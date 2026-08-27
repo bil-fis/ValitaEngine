@@ -687,25 +687,24 @@
         },
         chara_show: function (pm, ctx) {
             const name = pm.name;
-            // storage 直接指定图片时，角色通常在 chara_define.ks 已注册，
-            // 此处跳过空 regCharacter，避免覆盖已注册的 faces。
-            // With a direct storage image, the character is usually already
-            // registered in chara_define.ks; skip the empty re-registration.
             const out = pm.storage ? [] : ensureReg(ctx, name);
             const option = {};
             if (pm.face) option.status = pm.face;
             if (pm.storage) option.storage = pm.storage;
-            if (pm.left !== undefined) option.left = pm.left;
-            if (pm.top !== undefined) option.top = pm.top;
-            if (pm.width !== undefined) option.width = pm.width;
-            if (pm.height !== undefined) option.height = pm.height;
+            // Tyrano 坐标参数：pos / position / x / y / left / top
+            if (pm.pos) option.position = pm.pos;
+            if (pm.position) option.position = pm.position;
+            if (pm.x !== undefined && pm.x !== '') option.left = pm.x;
+            if (pm.y !== undefined && pm.y !== '') option.top = pm.y;
+            if (pm.left !== undefined && pm.left !== '') option.left = pm.left;
+            if (pm.top !== undefined && pm.top !== '') option.top = pm.top;
+            if (pm.width !== undefined && pm.width !== '') option.width = pm.width;
+            if (pm.height !== undefined && pm.height !== '') option.height = pm.height;
             if (pm.reflect !== undefined) option.reflect = bool(pm.reflect, false);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.wait !== undefined) option.wait = bool(pm.wait, false);
             if (pm.cross !== undefined) option.cross = bool(pm.cross, false);
             if (pm.costume) option.costume = pm.costume;
-            if (pm.position) option.position = pm.position;
-            // 引擎默认居中，此处不设默认值以保持 chara_mod 位置
             out.push(Instruction('showCharacter', {name: name, option: option}));
             return out;
         },
@@ -721,21 +720,22 @@
             })];
         },
         chara_mod: function (pm, ctx) {
-            // Tyrano chara_mod = 换图/换表情，保持位置。storage 直接指定图片。
             const out = pm.storage ? [] : ensureReg(ctx, pm.name);
             const option = {};
             if (pm.face) option.status = pm.face;
             if (pm.storage) option.storage = pm.storage;
-            if (pm.left !== undefined) option.left = pm.left;
-            if (pm.top !== undefined) option.top = pm.top;
-            if (pm.width !== undefined) option.width = pm.width;
-            if (pm.height !== undefined) option.height = pm.height;
+            if (pm.pos) option.position = pm.pos;
+            if (pm.position) option.position = pm.position;
+            if (pm.x !== undefined && pm.x !== '') option.left = pm.x;
+            if (pm.y !== undefined && pm.y !== '') option.top = pm.y;
+            if (pm.left !== undefined && pm.left !== '') option.left = pm.left;
+            if (pm.top !== undefined && pm.top !== '') option.top = pm.top;
+            if (pm.width !== undefined && pm.width !== '') option.width = pm.width;
+            if (pm.height !== undefined && pm.height !== '') option.height = pm.height;
             if (pm.reflect !== undefined) option.reflect = bool(pm.reflect, false);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.cross !== undefined) option.cross = bool(pm.cross, false);
             if (pm.wait !== undefined) option.wait = bool(pm.wait, false);
-            if (pm.position) option.position = pm.position;
-            // chara_mod 保持位置，不设默认；chara_show 才默认居中
             out.push(Instruction('showCharacter', {name: pm.name, option: option}));
             return out;
         },
