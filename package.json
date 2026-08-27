@@ -27,7 +27,8 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
-    "electron": "^44.0.0"
+    "electron": "^44.0.0",
+    "ogv": "^1.9.0"
   },
   "main": "index.js",
   "devDependencies": {

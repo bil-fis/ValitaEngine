@@ -5232,11 +5232,21 @@ function playVideo(option, onComplete) {
     var url = option.url || '';
     var resolvedUrl = resolveResourceUrl(url, ResourceConfig.videoPrefix);
 
-    // OGV 格式直接使用 OGVPlayer 解码
-    if (/\.ogv$/i.test(url) && typeof window.OGVPlayer === 'function') {
-        playOGV(resolvedUrl, option, function () {
-            if (typeof onComplete === 'function') onComplete();
-        });
+    // OGV 格式直接使用 OGVPlayer 解码（npm ogv 包）
+    if (/\.ogv$/i.test(url)) {
+        try {
+            var ogv = (window as any).ogvjs || (typeof require !== 'undefined' ? require('ogv') : null);
+            if (ogv && ogv.OGVPlayer) {
+                if (!ogv.OGVLoader.base) ogv.OGVLoader.base = 'node_modules/ogv/dist/';
+                playOGV(resolvedUrl, option, ogv, function () {
+                    if (typeof onComplete === 'function') onComplete();
+                });
+                return;
+            }
+        } catch (e) {
+            console.warn('OGV.js not available, skipping:', e);
+        }
+        if (typeof onComplete === 'function') onComplete();
         return;
     }
 
@@ -5302,9 +5312,9 @@ function engineStopVideo() {
 /**
  * 使用 OGVPlayer 解码并播放 OGV 视频，音画同步由 OGVPlayer 内部处理。
  */
-function playOGV(url, option, finish) {
+function playOGV(url, option, ogvModule, finish) {
     try {
-        var player = new window.OGVPlayer();
+        var player = new ogvModule.OGVPlayer();
         var canvas = document.getElementById('ogv-canvas');
         if (!canvas) {
             canvas = document.createElement('canvas');
