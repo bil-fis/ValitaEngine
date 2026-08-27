@@ -61,7 +61,8 @@ function unlockAudio() {
     audioUnlocked = true;
     pendingAudios.forEach(function (a) {
         if (a && !a._ended) {
-            a.play().catch(function () {});
+            a.play().catch(function () {
+            });
         }
     });
     pendingAudios.length = 0;
@@ -70,7 +71,7 @@ function unlockAudio() {
 // 首次交互即解锁（一次性，不重复绑定）
 // Unlock once on the first gesture (bind only once).
 ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (evt) {
-    window.addEventListener(evt, unlockAudio, { once: true, passive: true });
+    window.addEventListener(evt, unlockAudio, {once: true, passive: true});
 });
 
 /**
@@ -86,7 +87,8 @@ function safePlay(el, mutedFallback) {
             // 静音回退：视频静音后允许自动播放 / muted fallback for video
             if (mutedFallback && !el.muted) {
                 el.muted = true;
-                el.play().catch(function () {});
+                el.play().catch(function () {
+                });
                 return;
             }
             if (!audioUnlocked) {
@@ -113,7 +115,8 @@ try {
         const parsed = JSON.parse(savedSf);
         if (parsed && typeof parsed === 'object') sf = parsed;
     }
-} catch (e) {}
+} catch (e) {
+}
 
 // Resource Prefix
 let ResourceConfig = {
@@ -229,7 +232,7 @@ async function loadTyranoConfig(url) {
             loadFont(cfg.userFace, dataPrefix + 'others/' + cfg.userFace + '.ttf');
         }
         window.__tyranoConfig = cfg;
-        console.log('Tyrano Config loaded:', { scWidth: designWidth, scHeight: designHeight, userFace: cfg.userFace });
+        console.log('Tyrano Config loaded:', {scWidth: designWidth, scHeight: designHeight, userFace: cfg.userFace});
         return cfg;
     } catch (e) {
         console.warn('loadTyranoConfig failed:', e);
@@ -277,7 +280,13 @@ function bindTyranoKeys(cfg) {
     document.addEventListener('keydown', function (e) {
         const action = keyMap[String(e.keyCode)];
         if (!action) return;
-        if (typeof action === 'function') { try { action(); } catch (err) {} return; }
+        if (typeof action === 'function') {
+            try {
+                action();
+            } catch (err) {
+            }
+            return;
+        }
         // 动作映射到引擎 / map action to engine
         switch (action) {
             case 'next':
@@ -300,7 +309,9 @@ function bindTyranoKeys(cfg) {
     const mouseMap = cfg.mouse || {};
     document.addEventListener('contextmenu', function (e) {
         const action = mouseMap['right'];
-        if (action === 'hidemessage') { hideMessageWindow(); }
+        if (action === 'hidemessage') {
+            hideMessageWindow();
+        }
         e.preventDefault();
     });
 }
@@ -503,6 +514,30 @@ async function loadExternalScenario(file) {
     } catch (e) {
         console.error('loadExternalScenario failed:', file, e);
         return [];
+    }
+}
+
+/**
+ * 加载 Tyrano 插件 init.ks 并注册其宏（如 add_theme_button）。
+ * 不执行插件的顶层指令（UI 设置），仅注册宏供后续场景使用。
+ * Loads a Tyrano plugin's init.ks and registers its macros (e.g. add_theme_button).
+ * Does NOT execute the plugin's top-level instructions (UI setup); only registers macros.
+ * @param {string} name - 插件名称（如 theme_kopanda_16）
+ * @returns {Promise<void>}
+ */
+async function loadTyranoPluginMacros(name) {
+    if (!name) return;
+    const path = (dataPrefix || './data/') + 'others/plugin/' + name + '/init.ks';
+    try {
+        const resp = await fetch(path);
+        if (!resp.ok) { console.warn('loadTyranoPluginMacros: not found', name); return; }
+        const text = await resp.text();
+        if (typeof KSConverter !== 'undefined' && typeof KSConverter.registerMacros === 'function') {
+            KSConverter.registerMacros(text);
+            console.log('Tyrano plugin macros registered:', name);
+        }
+    } catch (e) {
+        console.warn('loadTyranoPluginMacros failed:', name, e);
     }
 }
 
@@ -944,6 +979,7 @@ function showStaticText(text, option) {
     }
     const el = document.createElement('div');
     el.className = 'static-text';
+    if (option.name) el.setAttribute('data-name', option.name);
     el.textContent = text;
     el.style.cssText =
         'position:absolute;' +
@@ -1180,7 +1216,7 @@ function engineSleepGame(opt) {
         console.warn('sleepgame: missing file');
         return;
     }
-    sleepStack.push({ script: script, index: currentInstruction });
+    sleepStack.push({script: script, index: currentInstruction});
     jumpToScenarioLabel(opt.file, opt.label || '');
 }
 
@@ -1246,15 +1282,26 @@ function createButton(ins) {
 
     // hover 切换 / hover swap
     if (enterUrl) {
-        btn.addEventListener('mouseenter', () => { btn.src = enterUrl; });
-        btn.addEventListener('mouseleave', () => { btn.src = baseUrl; });
+        btn.addEventListener('mouseenter', () => {
+            btn.src = enterUrl;
+        });
+        btn.addEventListener('mouseleave', () => {
+            btn.src = baseUrl;
+        });
     }
     // 按下 / 点击切换 / press & click swap
     if (activeUrl) {
-        btn.addEventListener('mousedown', () => { btn.src = activeUrl; });
-        btn.addEventListener('mouseup', () => { btn.src = enterUrl || baseUrl; });
+        btn.addEventListener('mousedown', () => {
+            btn.src = activeUrl;
+        });
+        btn.addEventListener('mouseup', () => {
+            btn.src = enterUrl || baseUrl;
+        });
     }
-    if (o.hint) { btn.title = o.hint; btn.alt = o.hint; }
+    if (o.hint) {
+        btn.title = o.hint;
+        btn.alt = o.hint;
+    }
 
     // 固定按钮：clearfix 时一并移除 / fixed button: removed on clearfix
     if (o.fix === true || o.fix === 'true') {
@@ -1267,7 +1314,9 @@ function createButton(ins) {
 
     btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (clickUrl) { btn.src = clickUrl; }
+        if (clickUrl) {
+            btn.src = clickUrl;
+        }
         handleButtonAction(o);
     });
     appendToLayer(btn, o.fix === true || o.fix === 'true' ? 'fix' : 'ui');
@@ -1285,7 +1334,7 @@ function handleButtonAction(o) {
     if (o.role) {
         switch (o.role) {
             case 'sleepgame':
-                engineSleepGame({ file: o.storage, label: o.target });
+                engineSleepGame({file: o.storage, label: o.target});
                 return;
             case 'save':
                 saveGame();
@@ -1370,8 +1419,12 @@ function createGlinkButton(ins) {
 
     // hover 切换背景 / hover swap background
     if (enterUrl) {
-        btn.addEventListener('mouseenter', () => { btn.style.backgroundImage = 'url(' + enterUrl + ')'; });
-        btn.addEventListener('mouseleave', () => { btn.style.backgroundImage = 'url(' + baseUrl + ')'; });
+        btn.addEventListener('mouseenter', () => {
+            btn.style.backgroundImage = 'url(' + enterUrl + ')';
+        });
+        btn.addEventListener('mouseleave', () => {
+            btn.style.backgroundImage = 'url(' + baseUrl + ')';
+        });
     }
     btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1879,7 +1932,7 @@ function executeInstruction(ins) {
                 // 跨文件调用：加载外部场景并跳转
                 // Cross-file call: load the external scenario then jump.
                 loadExternalScenario(ins.file).then(newInstrs => {
-                    callStack.push({ script: script, index: currentInstruction + 1 });
+                    callStack.push({script: script, index: currentInstruction + 1});
                     script = newInstrs;
                     currentInstruction = script.findIndex(item => item.type === 'label' && item.name === targetLabel);
                     if (currentInstruction === -1) {
@@ -1891,7 +1944,7 @@ function executeInstruction(ins) {
                     executeNext();
                 });
             } else {
-                callStack.push({ script: script, index: currentInstruction + 1 });
+                callStack.push({script: script, index: currentInstruction + 1});
                 jumpToLabel(targetLabel);
             }
             break;
@@ -1920,7 +1973,7 @@ function executeInstruction(ins) {
 
         case 'sleepgame':
             // 暂停主流程并打开子场景（自定义页面）
-            engineSleepGame({ file: ins.file, label: ins.label });
+            engineSleepGame({file: ins.file, label: ins.label});
             break;
 
         case 'awakegame':
@@ -2139,7 +2192,14 @@ function executeInstruction(ins) {
             break;
 
         case 'freeimage':
-            freeEngineImage({ layer: ins.layer, page: ins.page });
+            freeEngineImage({layer: ins.layer, page: ins.page});
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'freeelement':
+            // 移除所有 data-name 匹配的静态文字元素（对应 Tyrano free name="xxx"）
+            document.querySelectorAll('[data-name="' + (ins.name || '') + '"]').forEach(el => el.remove());
             currentInstruction++;
             executeNext();
             break;
@@ -2288,6 +2348,27 @@ function executeInstruction(ins) {
 
         case 'openCG':
             openCGGallery();
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'plugin':
+            // 异步加载 Tyrano 插件 init.ks 并注册宏（如 add_theme_button）
+            // Asynchronously loads a Tyrano plugin init.ks and registers its macros.
+            loadTyranoPluginMacros(ins.name).then(() => {
+                currentInstruction++;
+                executeNext();
+            });
+            break;
+
+        case 'loadcss':
+            loadCSS(ins.url);
+            currentInstruction++;
+            executeNext();
+            break;
+
+        case 'loadjs':
+            loadScript(ins.url);
             currentInstruction++;
             executeNext();
             break;
@@ -4337,7 +4418,10 @@ function engineSetValue(k, v) {
     if (typeof k === 'string' && k.startsWith('sf.')) {
         const key = k.slice(3);
         window.sf[key] = v;
-        try { localStorage.setItem('valita_sf', JSON.stringify(window.sf)); } catch (e) {}
+        try {
+            localStorage.setItem('valita_sf', JSON.stringify(window.sf));
+        } catch (e) {
+        }
         return;
     }
     if (typeof k === 'string' && k.startsWith('tf.')) {
@@ -5053,9 +5137,11 @@ window.ve = {
     hideAllCharacters: hideAllCharacters,
     keyboardEnabled: () => keyboardEnabled,
     // ---- Tyrano 兼容：按钮 / 等待点击 ----
-    button: (o) => createButton({ options: o || {} }),
-    glink: (o) => createGlinkButton({ options: o || {} }),
-    waitClick: () => { waitingForClick = true; },
+    button: (o) => createButton({options: o || {}}),
+    glink: (o) => createGlinkButton({options: o || {}}),
+    waitClick: () => {
+        waitingForClick = true;
+    },
     // ---- Tyrano 兼容：睡眠/唤醒（自定义页面）与跨文件跳转 ----
     sleepGame: engineSleepGame, awakeGame: engineAwakeGame,
     jumpToScenarioLabel: jumpToScenarioLabel, handleButtonAction: handleButtonAction,

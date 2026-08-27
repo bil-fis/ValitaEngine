@@ -186,8 +186,8 @@
                 if (iscript !== null) {
                     // 宏体内的 iscript 归属宏体，而非顶层。
                     // An iscript inside a macro belongs to the macro body.
-                    if (macro) macro.body.push({ type: 'script', code: iscript.join('\n') });
-                    else tree.push({ type: 'script', code: iscript.join('\n') });
+                    if (macro) macro.body.push({type: 'script', code: iscript.join('\n')});
+                    else tree.push({type: 'script', code: iscript.join('\n')});
                     iscript = null;
                 }
                 continue;
@@ -216,8 +216,8 @@
             if (/^\[macro\b/.test(trimmed)) {
                 const m = trimmed.match(/name\s*=\s*["']([^"']+)["']/);
                 const name = m ? m[1] : '';
-                macro = { name: name, body: [] };
-                tree.push({ type: 'macro', name: name, body: macro.body });
+                macro = {name: name, body: []};
+                tree.push({type: 'macro', name: name, body: macro.body});
                 continue;
             }
 
@@ -246,7 +246,7 @@
 
         // 行内注释（; 仅在行首）/ Line comment (; at line start only)
         if (trimmed[0] === ';') {
-            return [{ type: 'comment', text: trimmed.slice(1).trim() }];
+            return [{type: 'comment', text: trimmed.slice(1).trim()}];
         }
 
         // 标签 / Label
@@ -260,7 +260,7 @@
                 if (m) callArg = m[1];
                 name = name.slice(0, br);
             }
-            return [{ type: 'label', name: name, call: callArg }];
+            return [{type: 'label', name: name, call: callArg}];
         }
 
         // 说话人声明 / Speaker declaration (#name:face)
@@ -283,10 +283,10 @@
             } else {
                 name = body.trim();
             }
-            const out = [{ type: 'speaker', name: name, face: face }];
+            const out = [{type: 'speaker', name: name, face: face}];
             // 部分脚本把对白直接写在 #name:face 之后，作为同一行文本
             if (rest) {
-                out.push({ type: 'text', name: name, face: face, segments: parseInline(rest) });
+                out.push({type: 'text', name: name, face: face, segments: parseInline(rest)});
             }
             return out;
         }
@@ -305,35 +305,48 @@
             const segs = parseInline(trimmed);
             let hasText = false;
             for (const seg of segs) {
-                if (seg.kind === 'text' && seg.value.trim() !== '') { hasText = true; break; }
+                if (seg.kind === 'text' && seg.value.trim() !== '') {
+                    hasText = true;
+                    break;
+                }
             }
             if (!hasText) {
                 const tags = [];
                 for (const seg of segs) {
-                    if (seg.kind === 'tag') tags.push({ type: 'tag', tag: seg.tag, pm: seg.pm || {} });
+                    if (seg.kind === 'tag') tags.push({type: 'tag', tag: seg.tag, pm: seg.pm || {}});
                 }
                 if (tags.length) return tags;
             }
             const inner = trimmed.slice(1, trimmed.length - 1);
             const sp = inner.search(/\s/);
             let tag, rest;
-            if (sp < 0) { tag = inner; rest = ''; }
-            else { tag = inner.slice(0, sp); rest = inner.slice(sp + 1); }
-            return [{ type: 'tag', tag: tag, pm: parseParams(rest) }];
+            if (sp < 0) {
+                tag = inner;
+                rest = '';
+            } else {
+                tag = inner.slice(0, sp);
+                rest = inner.slice(sp + 1);
+            }
+            return [{type: 'tag', tag: tag, pm: parseParams(rest)}];
         }
 
         // 普通对白文本 / Plain dialogue text (may contain inline [tag])
-        return [{ type: 'text', name: '', face: '', segments: parseInline(line) }];
+        return [{type: 'text', name: '', face: '', segments: parseInline(line)}];
     }
 
     // 解析 @tag 行（@tag pm=val pm=val）/ Parse an @tag line into {type:'tag', tag, pm}
     function parseTagLine(body) {
         const sp = body.search(/\s/);
         let tag, rest;
-        if (sp < 0) { tag = body; rest = ''; }
-        else { tag = body.slice(0, sp); rest = body.slice(sp + 1); }
+        if (sp < 0) {
+            tag = body;
+            rest = '';
+        } else {
+            tag = body.slice(0, sp);
+            rest = body.slice(sp + 1);
+        }
         const pm = parseParams(rest);
-        return { type: 'tag', tag: tag, pm: pm };
+        return {type: 'tag', tag: tag, pm: pm};
     }
 
     // 解析参数列表 pm=val / Parse a param list into an object.
@@ -344,20 +357,34 @@
         if (!rest) return pm;
         let i = 0;
         const n = rest.length;
-        function skipWs() { while (i < n && /\s/.test(rest[i])) i++; }
+
+        function skipWs() {
+            while (i < n && /\s/.test(rest[i])) i++;
+        }
+
         function readKey() {
             let s = '';
-            while (i < n && /[A-Za-z0-9_\.]/.test(rest[i])) { s += rest[i]; i++; }
+            while (i < n && /[A-Za-z0-9_\.]/.test(rest[i])) {
+                s += rest[i];
+                i++;
+            }
             return s;
         }
+
         function readValue() {
             skipWs();
             if (rest[i] === '"' || rest[i] === "'") {
-                const q = rest[i]; i++;
+                const q = rest[i];
+                i++;
                 let s = '';
                 while (i < n && rest[i] !== q) {
-                    if (rest[i] === '\\' && i + 1 < n) { s += rest[i + 1]; i += 2; }
-                    else { s += rest[i]; i++; }
+                    if (rest[i] === '\\' && i + 1 < n) {
+                        s += rest[i + 1];
+                        i += 2;
+                    } else {
+                        s += rest[i];
+                        i++;
+                    }
                 }
                 i++; // 跳过结束引号 / skip closing quote
                 return s;
@@ -369,15 +396,25 @@
                     const ch = rest[i];
                     s += ch;
                     if (ch === open) depth++;
-                    else if (ch === close) { depth--; if (depth === 0) { i++; break; } }
+                    else if (ch === close) {
+                        depth--;
+                        if (depth === 0) {
+                            i++;
+                            break;
+                        }
+                    }
                     i++;
                 }
                 return s;
             }
             let s = '';
-            while (i < n && !/\s/.test(rest[i]) && rest[i] !== '=') { s += rest[i]; i++; }
+            while (i < n && !/\s/.test(rest[i]) && rest[i] !== '=') {
+                s += rest[i];
+                i++;
+            }
             return s;
         }
+
         while (i < n) {
             skipWs();
             if (i >= n) break;
@@ -418,7 +455,10 @@
             const ch = text[i];
             if (ch === '[') {
                 // 先把已累积的纯文本压入 / flush accumulated plain text
-                if (buf) { segments.push({ kind: 'text', value: buf }); buf = ''; }
+                if (buf) {
+                    segments.push({kind: 'text', value: buf});
+                    buf = '';
+                }
                 const end = text.indexOf(']', i);
                 if (end < 0) {
                     buf += text.slice(i);
@@ -427,16 +467,21 @@
                 const inner = text.slice(i + 1, end).trim();
                 const sp = inner.search(/\s/);
                 let tag, rest;
-                if (sp < 0) { tag = inner; rest = ''; }
-                else { tag = inner.slice(0, sp); rest = inner.slice(sp + 1); }
-                segments.push({ kind: 'tag', tag: tag, pm: parseParams(rest) });
+                if (sp < 0) {
+                    tag = inner;
+                    rest = '';
+                } else {
+                    tag = inner.slice(0, sp);
+                    rest = inner.slice(sp + 1);
+                }
+                segments.push({kind: 'tag', tag: tag, pm: parseParams(rest)});
                 i = end + 1;
             } else {
                 buf += ch;
                 i++;
             }
         }
-        if (buf) segments.push({ kind: 'text', value: buf });
+        if (buf) segments.push({kind: 'text', value: buf});
         return segments;
     }
 
@@ -445,7 +490,7 @@
     // -------------------------------------------------------------------------
 
     function Instruction(type, extra) {
-        const o = { type: type };
+        const o = {type: type};
         if (extra) for (const k of Object.keys(extra)) o[k] = extra[k];
         return o;
     }
@@ -469,18 +514,18 @@
     // Emit a character registration. regCharacter registers immediately, so we
     // invoke it via the engine's eval instruction (no engine change required).
     function regCharacterInstr(ctx, name) {
-        const c = ctx.characters[name] || { displayName: name, faces: {}, color: '' };
+        const c = ctx.characters[name] || {displayName: name, faces: {}, color: ''};
         ctx.characters[name] = c;
         const status = Object.keys(c.faces).map(function (f) {
-            return { name: f, url: c.faces[f] };
+            return {name: f, url: c.faces[f]};
         });
-        const options = { status: status };
+        const options = {status: status};
         if (c.displayName) options.displayName = c.displayName;
         if (c.color) options.color = c.color;
         // 通过 eval 立即调用 regCharacter（scriptGen 全局函数）
         // Invoke regCharacter immediately via eval (a global from scriptGen)
         const code = 'regCharacter(' + jsStr(name) + ', ' + jsObj(options) + ');';
-        return Instruction('eval', { code: code });
+        return Instruction('eval', {code: code});
     }
 
     // 确保某角色已注册（仅首次生成 regCharacter 指令）
@@ -489,7 +534,9 @@
         const c = ctx.characters[name];
         if (!c || !c.registered) {
             if (c) c.registered = true;
-            else { ctx.characters[name] = { displayName: name, faces: {}, color: '', registered: true }; }
+            else {
+                ctx.characters[name] = {displayName: name, faces: {}, color: '', registered: true};
+            }
             return [regCharacterInstr(ctx, name)];
         }
         return [];
@@ -514,7 +561,7 @@
         for (const k of Object.keys(pm || {})) {
             const v = pm[k];
             if (typeof v === 'string' && v[0] === '&' && !/^&mp\./.test(v)) {
-                out[k] = { __dyn: v.slice(1).trim() };
+                out[k] = {__dyn: v.slice(1).trim()};
             } else {
                 out[k] = v;
             }
@@ -526,12 +573,12 @@
     function openIf(ctx, cond) {
         const elseName = 'kvc_if_' + (ctx.autoId++) + '_else';
         const endName = 'kvc_if_' + (ctx.autoId++) + '_end';
-        ctx.ifStack.push({ elseName: elseName, endName: endName, elseEmitted: false });
+        ctx.ifStack.push({elseName: elseName, endName: endName, elseEmitted: false});
         // ifcond: 满足则顺序执行(then.exec)，否则跳到 else 标签
         return [Instruction('if', {
             cond: cond,
-            then: { exec: true },
-            else: { jump: elseName }
+            then: {exec: true},
+            else: {jump: elseName}
         })];
     }
 
@@ -539,13 +586,13 @@
         const top = ctx.ifStack[ctx.ifStack.length - 1];
         if (!top) return [];
         // 跳过 then 分支剩余部分，跳到 end
-        const out = [Instruction('jump', { label: top.endName })];
-        out.push(Instruction('label', { name: top.elseName }));
+        const out = [Instruction('jump', {label: top.endName})];
+        out.push(Instruction('label', {name: top.elseName}));
         const newElse = 'kvc_if_' + (ctx.autoId++) + '_else';
         out.push(Instruction('if', {
             cond: cond,
-            then: { exec: true },
-            else: { jump: newElse }
+            then: {exec: true},
+            else: {jump: newElse}
         }));
         top.elseName = newElse;
         top.elseEmitted = false;
@@ -555,8 +602,8 @@
     function midElse(ctx) {
         const top = ctx.ifStack[ctx.ifStack.length - 1];
         if (!top) return [];
-        const out = [Instruction('jump', { label: top.endName })];
-        out.push(Instruction('label', { name: top.elseName }));
+        const out = [Instruction('jump', {label: top.endName})];
+        out.push(Instruction('label', {name: top.elseName}));
         top.elseEmitted = true;
         return out;
     }
@@ -565,8 +612,8 @@
         const top = ctx.ifStack.pop();
         if (!top) return [];
         const out = [];
-        if (!top.elseEmitted) out.push(Instruction('label', { name: top.elseName }));
-        out.push(Instruction('label', { name: top.endName }));
+        if (!top.elseEmitted) out.push(Instruction('label', {name: top.elseName}));
+        out.push(Instruction('label', {name: top.endName}));
         return out;
     }
 
@@ -601,7 +648,7 @@
         // ---- 角色系统 (Character system) ----
         chara_new: function (pm, ctx) {
             const name = pm.name;
-            const c = ctx.characters[name] || { displayName: name, faces: {}, color: '' };
+            const c = ctx.characters[name] || {displayName: name, faces: {}, color: ''};
             if (pm.jname) c.displayName = pm.jname;
             if (pm.color) c.color = pm.color;
             // 直接给出 face + storage
@@ -618,7 +665,7 @@
         },
         chara_face: function (pm, ctx) {
             const name = pm.name;
-            const c = ctx.characters[name] || { displayName: name, faces: {}, color: '' };
+            const c = ctx.characters[name] || {displayName: name, faces: {}, color: ''};
             if (pm.face && pm.storage) c.faces[pm.face] = pm.storage;
             ctx.characters[name] = c;
             c.registered = true;
@@ -636,7 +683,7 @@
             }
             const code = 'window.__fukiStyles = window.__fukiStyles || {}; window.__fukiStyles[' +
                 jsStr(style.name) + '] = ' + jsObj(style) + ';';
-            return [Instruction('eval', { code: code })];
+            return [Instruction('eval', {code: code})];
         },
         chara_show: function (pm, ctx) {
             const name = pm.name;
@@ -657,13 +704,13 @@
             if (pm.wait !== undefined) option.wait = bool(pm.wait, false);
             if (pm.cross !== undefined) option.cross = bool(pm.cross, false);
             if (pm.costume) option.costume = pm.costume;
-            out.push(Instruction('showCharacter', { name: name, option: option }));
+            out.push(Instruction('showCharacter', {name: name, option: option}));
             return out;
         },
         chara_hide: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('hideCharacter', { name: pm.name, option: option })];
+            return [Instruction('hideCharacter', {name: pm.name, option: option})];
         },
         chara_hide_all: function (pm, ctx) {
             return [Instruction('hideAllCharacters', {
@@ -681,7 +728,7 @@
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.cross !== undefined) option.cross = bool(pm.cross, false);
             if (pm.wait !== undefined) option.wait = bool(pm.wait, false);
-            out.push(Instruction('showCharacter', { name: pm.name, option: option }));
+            out.push(Instruction('showCharacter', {name: pm.name, option: option}));
             return out;
         },
         chara_move: function (pm, ctx) {
@@ -693,31 +740,37 @@
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.wait !== undefined) option.wait = bool(pm.wait, false);
             if (pm.position) option.position = pm.position;
-            return [Instruction('moveChar', { name: pm.name, option: option })];
+            return [Instruction('moveChar', {name: pm.name, option: option})];
         },
         chara_delete: function (pm, ctx) {
             // 无直接 API：隐藏该角色作为等效清理
-            return [Instruction('hideCharacter', { name: pm.name, option: {} })];
+            return [Instruction('hideCharacter', {name: pm.name, option: {}})];
         },
-        chara_config: function () { return []; },           // 引擎配置，忽略 / engine config, ignore
+        chara_config: function () {
+            return [];
+        },           // 引擎配置，忽略 / engine config, ignore
         chara_ptext: function (pm, ctx) {
             // 设定后续台词说话人 / set the speaker for subsequent lines
-            if (pm.name) { ctx.currentName = pm.name; }
+            if (pm.name) {
+                ctx.currentName = pm.name;
+            }
             if (pm.face) {
                 ctx.currentFace = pm.face;
-                return [Instruction('charFace', { name: pm.name, face: pm.face, position: 'center' })];
+                return [Instruction('charFace', {name: pm.name, face: pm.face, position: 'center'})];
             }
             return [];
         },
         chara_part: function (pm, ctx) {
             // 分层角色部件：按 face 映射收集（best-effort）
             const name = pm.name;
-            const c = ctx.characters[name] || { displayName: name, faces: {}, color: '' };
+            const c = ctx.characters[name] || {displayName: name, faces: {}, color: ''};
             if (pm.face && pm.storage) c.faces[pm.face] = pm.storage;
             ctx.characters[name] = c;
             return [];
         },
-        chara_layer: function () { return []; },            // 分层容器，忽略 / layered container, ignore
+        chara_layer: function () {
+            return [];
+        },            // 分层容器，忽略 / layered container, ignore
 
         // ---- 背景系统 (Background system) ----
         bg: function (pm, ctx) {
@@ -726,29 +779,35 @@
             if (method && method !== 'normal') option.method = method;
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             // time 也可写作 storage+time；Tyrano 中 time 为过渡时长
-            return [Instruction('bg', { url: pm.storage, option: option })];
+            return [Instruction('bg', {url: pm.storage, option: option})];
         },
         bg2: function (pm, ctx) {
             // 第二背景层：加载到 next 层并切换（近似等价于双层叠加）
-            const out = [Instruction('bgNext', { url: pm.storage || '' })];
+            const out = [Instruction('bgNext', {url: pm.storage || ''})];
             out.push(Instruction('bgSwitch', {}));
             return out;
         },
-        bg_hide: function () { return []; },                // 无清除背景 API，忽略 / no clear-bg API, ignore
-        bg2_hide: function () { return []; },
-        bg_mode: function () { return []; },
+        bg_hide: function () {
+            return [];
+        },                // 无清除背景 API，忽略 / no clear-bg API, ignore
+        bg2_hide: function () {
+            return [];
+        },
+        bg_mode: function () {
+            return [];
+        },
         bgpos: function (pm, ctx) {
             const option = {};
             if (pm.x !== undefined) option.x = num(pm.x, 0);
             if (pm.y !== undefined) option.y = num(pm.y, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('moveBg', { option: option })];
+            return [Instruction('moveBg', {option: option})];
         },
         bgpos2: function (pm, ctx) {
             const option = {};
             if (pm.x !== undefined) option.x = num(pm.x, 0);
             if (pm.y !== undefined) option.y = num(pm.y, 0);
-            return [Instruction('moveBg', { option: option })];
+            return [Instruction('moveBg', {option: option})];
         },
 
         // ---- 图像 / 图层 (Image / layers) ----
@@ -763,10 +822,10 @@
             if (pm.page !== undefined) option.page = pm.page;
             if (pm.folder !== undefined) option.folder = pm.folder;
             if (pm.visible !== undefined) option.visible = pm.visible;
-            return [Instruction('image', { url: pm.storage || pm.src || '', option: option })];
+            return [Instruction('image', {url: pm.storage || pm.src || '', option: option})];
         },
         image_hide: function (pm) {
-            return [Instruction('freeimage', { layer: pm.layer || '0', page: pm.page || 'fore' })];
+            return [Instruction('freeimage', {layer: pm.layer || '0', page: pm.page || 'fore'})];
         },
         layopt: function (pm) {
             // 消息图层可见性 → 引擎对话框显隐
@@ -776,14 +835,22 @@
             }
             return [];
         },
-        lay_cut: function () { return []; },
-        lay_pos: function () { return []; },
+        lay_cut: function () {
+            return [];
+        },
+        lay_pos: function () {
+            return [];
+        },
         // Tyrano 消息窗口布局（position）与点击指示器（glyph）：引擎使用默认
         // 对话框与 ▼ 指示器，这里忽略以保持默认 UI 行为。
         // Tyrano message-box layout (position) and click indicator (glyph): the
         // engine uses its own dialog + ▼ indicator; ignore to keep default UI.
-        position: function () { return []; },
-        glyph: function () { return []; },
+        position: function () {
+            return [];
+        },
+        glyph: function () {
+            return [];
+        },
 
         // ---- 音频：BGM / SE / Voice (Audio) ----
         playbgm: function (pm, ctx) {
@@ -792,29 +859,35 @@
             if (pm.volume !== undefined) option.volume = num(pm.volume, 1);
             if (pm.fadein !== undefined) option.fadein = num(pm.fadein, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('bgm', { url: pm.storage, option: option })];
+            return [Instruction('bgm', {url: pm.storage, option: option})];
         },
-        bgm: function (pm, ctx) { return TAG_MAP.playbgm(pm, ctx); },
-        bgmopt: function () { return []; },
+        bgm: function (pm, ctx) {
+            return TAG_MAP.playbgm(pm, ctx);
+        },
+        bgmopt: function () {
+            return [];
+        },
         stopbgm: function (pm, ctx) {
             const option = {};
             if (pm.fadeout !== undefined) option.fadeout = num(pm.fadeout, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('stopBgm', { option: option })];
+            return [Instruction('stopBgm', {option: option})];
         },
-        bgm_stop: function (pm, ctx) { return TAG_MAP.stopbgm(pm, ctx); },
+        bgm_stop: function (pm, ctx) {
+            return TAG_MAP.stopbgm(pm, ctx);
+        },
         // Tyrano 原生：fadeoutbgm 等价 stopbgm（带淡出）
         // Tyrano native: fadeoutbgm is equivalent to stopbgm (with fade-out).
         fadeoutbgm: function (pm, ctx) {
-            const option = { fadeout: true };
+            const option = {fadeout: true};
             if (pm.fadeout !== undefined) option.fadeout = bool(pm.fadeout, true);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('stopBgm', { option: option })];
+            return [Instruction('stopBgm', {option: option})];
         },
         // Tyrano 原生：xchgbgm = 交叉切换（先淡出旧 BGM，再淡入新 BGM）
         // Tyrano native: xchgbgm = cross-change (fade out old, fade in new).
         xchgbgm: function (pm, ctx) {
-            const stopOpt = { fadeout: true };
+            const stopOpt = {fadeout: true};
             if (pm.fadeout !== undefined) stopOpt.fadeout = bool(pm.fadeout, true);
             if (pm.time !== undefined) stopOpt.time = num(pm.time, 0);
             const bgmOpt = {};
@@ -823,8 +896,8 @@
             if (pm.fadein !== undefined) bgmOpt.fadein = num(pm.fadein, 0);
             if (pm.time !== undefined) bgmOpt.time = num(pm.time, 0);
             return [
-                Instruction('stopBgm', { option: stopOpt }),
-                Instruction('bgm', { url: pm.storage, option: bgmOpt })
+                Instruction('stopBgm', {option: stopOpt}),
+                Instruction('bgm', {url: pm.storage, option: bgmOpt})
             ];
         },
         playse: function (pm, ctx) {
@@ -834,30 +907,42 @@
             if (pm.volume !== undefined) option.volume = num(pm.volume, 1);
             if (pm.fadein !== undefined) option.fadein = num(pm.fadein, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('snd', { url: pm.storage, option: option })];
+            return [Instruction('snd', {url: pm.storage, option: option})];
         },
-        se: function (pm, ctx) { return TAG_MAP.playse(pm, ctx); },
-        sound: function (pm, ctx) { return TAG_MAP.playse(pm, ctx); },
+        se: function (pm, ctx) {
+            return TAG_MAP.playse(pm, ctx);
+        },
+        sound: function (pm, ctx) {
+            return TAG_MAP.playse(pm, ctx);
+        },
         se_stop: function (pm, ctx) {
             const buf = pm.buf !== undefined ? num(pm.buf, undefined) : undefined;
             const option = {};
             if (pm.fadeout !== undefined) option.fadeout = num(pm.fadeout, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('stopSeCmd', { buf: buf, option: option })];
+            return [Instruction('stopSeCmd', {buf: buf, option: option})];
         },
-        stopse: function (pm, ctx) { return TAG_MAP.se_stop(pm, ctx); },
+        stopse: function (pm, ctx) {
+            return TAG_MAP.se_stop(pm, ctx);
+        },
         allse_stop: function () {
-            return [Instruction('stopSeCmd', { buf: undefined, option: {} })];
+            return [Instruction('stopSeCmd', {buf: undefined, option: {}})];
         },
         playvoice: function (pm, ctx) {
-            return [Instruction('voice', { url: pm.storage })];
+            return [Instruction('voice', {url: pm.storage})];
         },
-        voice: function (pm, ctx) { return TAG_MAP.playvoice(pm, ctx); },
-        voice_stop: function () { return [Instruction('stopVoice', {})]; },
-        stopvoice: function () { return [Instruction('stopVoice', {})]; },
+        voice: function (pm, ctx) {
+            return TAG_MAP.playvoice(pm, ctx);
+        },
+        voice_stop: function () {
+            return [Instruction('stopVoice', {})];
+        },
+        stopvoice: function () {
+            return [Instruction('stopVoice', {})];
+        },
         stop_all_sound: function () {
             // 停止全部 BGM 与音效 / stop all BGM and SE
-            return [Instruction('stopBgm', { option: {} }), Instruction('stopSeCmd', { buf: undefined, option: {} })];
+            return [Instruction('stopBgm', {option: {}}), Instruction('stopSeCmd', {buf: undefined, option: {}})];
         },
 
         // ---- 文本 / 对话框 (Text / message box) ----
@@ -866,20 +951,26 @@
             const out = [];
             const name = pm.name || ctx.currentName || '';
             if (pm.face && name) {
-                out.push(Instruction('charFace', { name: name, face: pm.face, position: 'center' }));
+                out.push(Instruction('charFace', {name: name, face: pm.face, position: 'center'}));
             }
             const val = pm.val !== undefined ? pm.val : '';
             if (bool(pm.fix, false)) {
-                out.push(Instruction('ptext', { text: val, option: { name: name } }));
+                out.push(Instruction('ptext', {text: val, option: {name: name}}));
             } else {
-                out.push(Instruction('say', { name: name, text: val, voice: pm.buf || '' }));
+                out.push(Instruction('say', {name: name, text: val, voice: pm.buf || ''}));
             }
-            if (pm.wait !== undefined) out.push(Instruction('wait', { duration: num(pm.wait, 0) }));
+            if (pm.wait !== undefined) out.push(Instruction('wait', {duration: num(pm.wait, 0)}));
             return out;
         },
-        cm: function () { return [Instruction('clearText', {})]; },   // 清屏
-        ct: function () { return [Instruction('clearText', {})]; },
-        er: function () { return [Instruction('clearText', {})]; },
+        cm: function () {
+            return [Instruction('clearText', {})];
+        },   // 清屏
+        ct: function () {
+            return [Instruction('clearText', {})];
+        },
+        er: function () {
+            return [Instruction('clearText', {})];
+        },
         // Tyrano 静态/移动文字（mtext/ptext 同源：显示到静态文字层）。
         // Tyrano static/moving text (mtext/ptext): render to the static text layer.
         mtext: function (pm, ctx) {
@@ -893,7 +984,7 @@
             if (pm.layer !== undefined) option.layer = pm.layer;
             if (pm.wait !== undefined) option.wait = bool(pm.wait, false);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('mtext', { text: pm.text || '', option: option })];
+            return [Instruction('mtext', {text: pm.text || '', option: option})];
         },
         ptext: function (pm, ctx) {
             const option = {};
@@ -904,7 +995,7 @@
             if (pm.bold !== undefined) option.bold = pm.bold;
             if (pm.name !== undefined) option.name = pm.name;
             if (pm.layer !== undefined) option.layer = pm.layer;
-            return [Instruction('ptext', { text: pm.text || '', option: option })];
+            return [Instruction('ptext', {text: pm.text || '', option: option})];
         },
         name: function (pm, ctx) {
             if (pm.char) ctx.currentName = pm.char;
@@ -914,44 +1005,64 @@
         // ---- 等待 / 暂停 (Wait / pause) ----
         wait: function (pm, ctx) {
             // time 以毫秒计 / time is in milliseconds
-            return [Instruction('wait', { duration: num(pm.time, num(pm.t, 0)) })];
+            return [Instruction('wait', {duration: num(pm.time, num(pm.t, 0))})];
         },
-        pause: function () { return [Instruction('wait', { duration: 1000 })]; },
+        pause: function () {
+            return [Instruction('wait', {duration: 1000})];
+        },
         // Tyrano [l]：换行并等待点击（等价 strong_stop + 点击推进）。
         // Tyrano [l]: line break + wait for click.
-        l: function () { return [Instruction('waitClick', {})]; },
+        l: function () {
+            return [Instruction('waitClick', {})];
+        },
         // Tyrano [p]：翻页等待点击 / page break + wait for click.
-        p: function () { return [Instruction('waitClick', {})]; },
+        p: function () {
+            return [Instruction('waitClick', {})];
+        },
         // Tyrano [r]：换行（不等待，忽略） / line break without waiting (ignored).
-        r: function () { return []; },
+        r: function () {
+            return [];
+        },
         // Tyrano [wt]：等待转场完成 / wait for transition to finish.
-        wt: function () { return [Instruction('wait', { duration: 0 })]; },
+        wt: function () {
+            return [Instruction('wait', {duration: 0})];
+        },
         // Tyrano [wb]：等待按钮 / wait for button (ignored).
-        wb: function () { return []; },
+        wb: function () {
+            return [];
+        },
         // Tyrano [wait_bgmovie]：等待背景视频 / wait for background video (ignored).
-        wait_bgmovie: function () { return []; },
+        wait_bgmovie: function () {
+            return [];
+        },
         // Tyrano [waitcancel]：取消等待 / cancel wait (ignored).
-        waitcancel: function () { return []; },
-        wait_cancel: function () { return []; },
+        waitcancel: function () {
+            return [];
+        },
+        wait_cancel: function () {
+            return [];
+        },
 
         // ---- 标签 / 跳转 / 调用 (Label / jump / call) ----
         label: function (pm, ctx) {
-            return [Instruction('label', { name: cleanLabel(pm.name || '') })];
+            return [Instruction('label', {name: cleanLabel(pm.name || '')})];
         },
         jump: function (pm, ctx) {
             // Tyrano: [jump target=*label] 同文件；[jump storage=x.ks target=*label] 跨文件
             // Tyrano: [jump target=*label] same file; [jump storage=x.ks target=*label] cross-file
             if (pm.storage) {
-                return [Instruction('jump', { file: pm.storage, label: cleanLabel(pm.target || '') })];
+                return [Instruction('jump', {file: pm.storage, label: cleanLabel(pm.target || '')})];
             }
-            return [Instruction('jump', { label: cleanLabel(pm.target || '') })];
+            return [Instruction('jump', {label: cleanLabel(pm.target || '')})];
         },
         call: function (pm, ctx) {
             // Tyrano call 跳转到外部脚本标签；Valita 以 call 指令处理（保留返回栈）
             // Tyrano call jumps to an external script label; Valita keeps a return stack.
-            return [Instruction('call', { file: pm.storage, label: cleanLabel(pm.target || '') })];
+            return [Instruction('call', {file: pm.storage, label: cleanLabel(pm.target || '')})];
         },
-        return: function () { return [Instruction('return', {})]; },
+        return: function () {
+            return [Instruction('return', {})];
+        },
 
         // ---- 条件 (Conditionals) ----
         if: function (pm, ctx) {
@@ -969,12 +1080,18 @@
         },
 
         // ---- 宏 / 求值 (Macro / eval) ----
-        def: function () { return []; },                     // 宏定义，忽略 / macro def, ignore
+        def: function () {
+            return [];
+        },                     // 宏定义，忽略 / macro def, ignore
         eval: function (pm, ctx) {
-            return [Instruction('eval', { code: pm.exp || '' })];
+            return [Instruction('eval', {code: pm.exp || ''})];
         },
-        ignore: function () { return []; },                  // 忽略块开始 / ignore block start
-        endignore: function () { return []; },               // 忽略块结束 / ignore block end
+        ignore: function () {
+            return [];
+        },                  // 忽略块开始 / ignore block start
+        endignore: function () {
+            return [];
+        },               // 忽略块结束 / ignore block end
 
         // ---- 转场 / 遮罩 / 闪屏 (Transition / mask / flash) ----
         trans: function (pm, ctx) {
@@ -982,34 +1099,34 @@
             const method = pm.method || pm.storage || 'crossfade';
             option.method = method;
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('bg', { url: pm.storage_bg || '', option: option })];
+            return [Instruction('bg', {url: pm.storage_bg || '', option: option})];
         },
         mask: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.opacity !== undefined) option.opacity = num(pm.opacity, 1);
-            return [Instruction('mask', { color: pm.color || '#000000', option: option })];
+            return [Instruction('mask', {color: pm.color || '#000000', option: option})];
         },
         mask_off: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('maskOff', { option: option })];
+            return [Instruction('maskOff', {option: option})];
         },
         fadein: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('mask', { color: '#000000', option: option })];
+            return [Instruction('mask', {color: '#000000', option: option})];
         },
         fadeout: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('maskOff', { option: option })];
+            return [Instruction('maskOff', {option: option})];
         },
         flash: function (pm, ctx) {
             // 白屏闪烁：遮罩后短暂等待再移除（近似）
-            const out = [Instruction('mask', { color: '#ffffff', option: { time: num(pm.time, 0) || 0 } })];
-            out.push(Instruction('wait', { duration: 120 }));
-            out.push(Instruction('maskOff', { option: {} }));
+            const out = [Instruction('mask', {color: '#ffffff', option: {time: num(pm.time, 0) || 0}})];
+            out.push(Instruction('wait', {duration: 120}));
+            out.push(Instruction('maskOff', {option: {}}));
             return out;
         },
 
@@ -1020,22 +1137,24 @@
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.hmax !== undefined) option.hmax = num(pm.hmax, 0);
             if (pm.vmax !== undefined) option.vmax = num(pm.vmax, 0);
-            return [Instruction('quake', { option: option })];
+            return [Instruction('quake', {option: option})];
         },
-        quake_exit: function () { return []; },
+        quake_exit: function () {
+            return [];
+        },
         shake: function (pm, ctx) {
             // 角色抖动（shake name=...）/ character shake
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
             if (pm.count !== undefined) option.count = num(pm.count, 0);
-            return [Instruction('shakeChar', { name: pm.name, option: option })];
+            return [Instruction('shakeChar', {name: pm.name, option: option})];
         },
 
         // ---- 效果 (Effects) ----
         effect: function (pm, ctx) {
             const options = {};
             if (pm.glay !== undefined) options.intensity = num(pm.glay, 0);
-            return [Instruction('effect', { effect: pm.name || 'glitch', options: options })];
+            return [Instruction('effect', {effect: pm.name || 'glitch', options: options})];
         },
         // 卡通/漫画分镜等复杂效果暂以注释占位 / complex comic effects left as placeholder
         cartoon: function (pm, ctx) {
@@ -1048,23 +1167,27 @@
             const option = {};
             if (pm.storage) option.background = pm.storage;
             // Tyrano 的 title 常在外部配置菜单；此处仅设置背景
-            return [Instruction('title', { option: option })];
+            return [Instruction('title', {option: option})];
         },
-        title_start: function () { return []; },
-        title_config: function () { return []; },
+        title_start: function () {
+            return [];
+        },
+        title_config: function () {
+            return [];
+        },
 
         // ---- 链接 / 选择 (Link / choice) ----
         link: function (pm, ctx) {
             // link 纯文字链接：转换为图片+文字按钮（无图）。点击跳转 target。
             // link plain text link -> image+text button (no graphic). Jumps to target.
             const o = buildGlinkOptions(pm);
-            return [Instruction('glink', { options: o })];
+            return [Instruction('glink', {options: o})];
         },
         glink: function (pm, ctx) {
             // glink 图片+文字按钮：保留 graphic/enterimg/color/font_color/x/y/size。
             // glink image+text button: keep graphic/enterimg/color/font_color/x/y/size.
             const o = buildGlinkOptions(pm);
-            return [Instruction('glink', { options: o })];
+            return [Instruction('glink', {options: o})];
         },
         button: function (pm, ctx) {
             const options = {};
@@ -1084,43 +1207,47 @@
             if (pm.storage) options.storage = pm.storage;
             if (pm.role) options.role = pm.role;
             if (pm.name) options.name = pm.name;
-            return [Instruction('button', { options: options })];
+            return [Instruction('button', {options: options})];
         },
 
         // ---- 视频 / Web (Video / web) ----
         movie: function (pm, ctx) {
-            const option = { url: pm.storage };
+            const option = {url: pm.storage};
             if (pm.loop !== undefined) option.loop = bool(pm.loop, false);
             if (pm.skip !== undefined) option.skip = bool(pm.skip, true);
             if (pm.volume !== undefined) option.volume = num(pm.volume, 100);
-            return [Instruction('video', { option: option })];
+            return [Instruction('video', {option: option})];
         },
         video: function (pm, ctx) {
-            const option = { url: pm.storage };
+            const option = {url: pm.storage};
             if (pm.loop !== undefined) option.loop = bool(pm.loop, false);
             if (pm.skip !== undefined) option.skip = bool(pm.skip, true);
             if (pm.volume !== undefined) option.volume = num(pm.volume, 100);
-            return [Instruction('video', { option: option })];
+            return [Instruction('video', {option: option})];
         },
-        stopvideo: function () { return [Instruction('stopVideo', {})]; },
+        stopvideo: function () {
+            return [Instruction('stopVideo', {})];
+        },
         // Tyrano 原生：背景视频（bgmovie）与停止（stop_bgmovie / stopbgmovie）
         // Tyrano native: background video (bgmovie) and its stop tag.
         bgmovie: function (pm, ctx) {
-            const option = { url: pm.storage };
+            const option = {url: pm.storage};
             if (pm.loop !== undefined) option.loop = bool(pm.loop, false);
             if (pm.volume !== undefined) option.volume = num(pm.volume, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('bgmovie', { url: pm.storage, option: option })];
+            return [Instruction('bgmovie', {url: pm.storage, option: option})];
         },
         stop_bgmovie: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('bgmovieOff', { option: option })];
+            return [Instruction('bgmovieOff', {option: option})];
         },
-        stopbgmovie: function (pm, ctx) { return TAG_MAP.stop_bgmovie(pm, ctx); },
+        stopbgmovie: function (pm, ctx) {
+            return TAG_MAP.stop_bgmovie(pm, ctx);
+        },
         web: function (pm, ctx) {
             const html = '<iframe src="' + (pm.storage || '') + '" style="position:absolute;inset:0;width:100%;height:100%;border:0;"></iframe>';
-            return [Instruction('setCustomUI', { html: html, option: { block: true } })];
+            return [Instruction('setCustomUI', {html: html, option: {block: true}})];
         },
 
         // ---- 相机 / 镜头 (Camera / lens) ----
@@ -1130,51 +1257,55 @@
             if (pm.y !== undefined) option.y = num(pm.y, 0);
             if (pm.zoom !== undefined) option.scale = num(pm.zoom, 1);
             if (pm.rot !== undefined) option.rot = num(pm.rot, 0);
-            return [Instruction('cameraMove', { option: option })];
+            return [Instruction('cameraMove', {option: option})];
         },
         camera_scale: function (pm, ctx) {
-            return [Instruction('cameraMove', { option: { scale: num(pm.zoom, 1) } })];
+            return [Instruction('cameraMove', {option: {scale: num(pm.zoom, 1)}})];
         },
         camera_effect: function (pm, ctx) {
             const option = {};
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('quake', { option: option })];
+            return [Instruction('quake', {option: option})];
         },
         camera_shake: function (pm, ctx) {
-            return [Instruction('quake', { option: {} })];
+            return [Instruction('quake', {option: {}})];
         },
-        focus: function () { return []; },
+        focus: function () {
+            return [];
+        },
         zoom: function (pm, ctx) {
             const option = {};
             if (pm.zoom !== undefined) option.scale = num(pm.zoom, 1);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('lens', { option: option })];
+            return [Instruction('lens', {option: option})];
         },
         scroll: function (pm, ctx) {
             const option = {};
             if (pm.x !== undefined) option.x = num(pm.x, 0);
             if (pm.y !== undefined) option.y = num(pm.y, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            return [Instruction('moveBg', { option: option })];
+            return [Instruction('moveBg', {option: option})];
         },
-        scroll2: function (pm, ctx) { return TAG_MAP.scroll(pm, ctx); },
+        scroll2: function (pm, ctx) {
+            return TAG_MAP.scroll(pm, ctx);
+        },
         lens: function (pm, ctx) {
             const option = {};
             if (pm.reset !== undefined && bool(pm.reset, false)) option.reset = true;
             if (pm.color) option.color = pm.color;
-            return [Instruction('lens', { option: option })];
+            return [Instruction('lens', {option: option})];
         },
         lens_color: function (pm, ctx) {
-            return [Instruction('lens', { option: { color: pm.color || '#000000' } })];
+            return [Instruction('lens', {option: {color: pm.color || '#000000'}})];
         },
 
         // ---- 动画 (Animation) ----
         anim: function (pm, ctx) {
             // Tyrano anim name=... 直接透传为自定义动画
-            return [Instruction('anim', { name: pm.name || '', anim: pm.name || '', options: {} })];
+            return [Instruction('anim', {name: pm.name || '', anim: pm.name || '', options: {}})];
         },
         chara_anim: function (pm, ctx) {
-            return [Instruction('anim', { name: pm.name, anim: pm.anim || '', options: {} })];
+            return [Instruction('anim', {name: pm.name, anim: pm.anim || '', options: {}})];
         },
         // Tyrano 关键帧动画（keyframe/frame/endkeyframe/kanim）。
         // 本引擎未实现完整 CSS keyframe 系统，这里做简化映射：
@@ -1182,36 +1313,74 @@
         //   - kanim 主要用于 tb_chara_shake，故映射为角色抖动 shakeChar。
         // Tyrano keyframe animation is simplified: definitions are recorded and
         // kanim (used by tb_chara_shake) maps to the native shakeChar.
-        keyframe: function (pm, ctx) { return []; },
-        endkeyframe: function () { return []; },
-        frame: function (pm, ctx) { return []; },
+        keyframe: function (pm, ctx) {
+            return [];
+        },
+        endkeyframe: function () {
+            return [];
+        },
+        frame: function (pm, ctx) {
+            return [];
+        },
         kanim: function (pm, ctx) {
             const option = {};
             if (pm.count !== undefined) option.count = num(pm.count, 0);
             if (pm.time !== undefined) option.time = num(pm.time, 0);
-            if (pm.name) return [Instruction('shakeChar', { name: pm.name, option: option })];
-            return [Instruction('anim', { name: pm.layer || '', anim: pm.keyframe || '', options: option })];
+            if (pm.name) return [Instruction('shakeChar', {name: pm.name, option: option})];
+            return [Instruction('anim', {name: pm.layer || '', anim: pm.keyframe || '', options: option})];
         },
 
         // ---- 系统 / 杂项 (System / misc) ----
         // [s] 停止等待：等待用户点击后推进（Tyrano strong_stop 语义）。
         // [s] stop-wait: block until user click (Tyrano strong_stop semantics).
-        s: function () { return [Instruction('waitClick', {})]; },
-        commit: function () { return []; },
-        textbox_show: function () { return []; },
-        textbox_hide: function () { return []; },
-        skip: function () { return []; },
-        skipstart: function () { return []; },
-        stopskip: function () { return []; },
-        autostart: function () { return []; },
-        autostop: function () { return []; },
-        history: function () { return []; },
-        history_close: function () { return []; },
-        sleepmode: function () { return []; },
-        awakesleep: function () { return []; },
-        freeze: function () { return []; },
-        freezed: function () { return []; },
-        sstitle: function () { return []; },
+        s: function () {
+            return [Instruction('waitClick', {})];
+        },
+        commit: function () {
+            return [];
+        },
+        textbox_show: function () {
+            return [];
+        },
+        textbox_hide: function () {
+            return [];
+        },
+        skip: function () {
+            return [];
+        },
+        skipstart: function () {
+            return [];
+        },
+        stopskip: function () {
+            return [];
+        },
+        autostart: function () {
+            return [];
+        },
+        autostop: function () {
+            return [];
+        },
+        history: function () {
+            return [];
+        },
+        history_close: function () {
+            return [];
+        },
+        sleepmode: function () {
+            return [];
+        },
+        awakesleep: function () {
+            return [];
+        },
+        freeze: function () {
+            return [];
+        },
+        freezed: function () {
+            return [];
+        },
+        sstitle: function () {
+            return [];
+        },
         // Tyrano 原生：sleepgame 暂停主流程并打开子场景（自定义页面），awakegame 恢复。
         // Tyrano native: sleepgame suspends the main flow and opens a sub-scenario
         // (custom page); awakegame resumes the main flow.
@@ -1221,62 +1390,138 @@
                 label: cleanLabel(pm.target || '')
             })];
         },
-        awakegame: function () { return [Instruction('awakegame', {})]; },
+        awakegame: function () {
+            return [Instruction('awakegame', {})];
+        },
         // Tyrano 原生：预加载资源（首屏 / 后台）。
         // Tyrano native: preload assets (first-screen / background).
         preload: function (pm, ctx) {
             const url = pm.storage || pm.url || '';
-            return [Instruction('preload', { first: url ? [url] : [], rest: [] })];
+            return [Instruction('preload', {first: url ? [url] : [], rest: []})];
         },
         // Tyrano 插件（主题/规则等）：Valita 引擎不加载 Tyrano 插件二进制，
         // 仅记录告警并忽略，避免中断流程。主题 UI 兼容在后续阶段处理。
         // Tyrano plugins (themes/rules): the Valita engine does not load Tyrano
         // plugin binaries; log a warning and skip to avoid blocking the flow.
         plugin: function (pm, ctx) {
-            ctx.warnings.push('plugin: Tyrano 插件未加载，已忽略 (plugin ignored): ' + (pm.name || ''));
+            // 生成 plugin 指令：引擎异步加载插件 init.ks 并注册其宏（如 add_theme_button）。
+            // Emits a plugin instruction: the engine loads the plugin's init.ks and
+            // registers its macros (e.g. add_theme_button).
+            return [Instruction('plugin', {name: pm.name || ''})];
+        },
+        // 主题插件注入的宏（add_theme_button 等）：若插件已加载则由其定义；
+        // 此处作为兜底空实现，避免插件未加载时报未映射。
+        // Theme-plugin macros: defined by the plugin when loaded; no-op fallback.
+        add_theme_button: function () {
             return [];
         },
-        // 主题插件注入的宏（add_theme_button 等）：未加载插件故忽略。
-        // Theme-plugin macros (add_theme_button etc.): ignored since plugins aren't loaded.
-        add_theme_button: function () { return []; },
+        // 加载外部 CSS / JS（Tyrano loadcss/loadjs）
+        loadcss: function (pm) {
+            return [Instruction('loadcss', {url: pm.file || pm.storage || ''})];
+        },
+        loadjs: function (pm) {
+            return [Instruction('loadjs', {url: pm.storage || pm.file || ''})];
+        },
         system: function (pm, ctx) {
             // system 常带子命令；仅处理已知的几个
             if (pm.option === 'autosave' || pm.option === 'save') return [];
             return [];
         },
-        trace: function () { return []; },
-        rule: function () { return []; },
-        siori: function () { return []; },
-        enable_save: function () { return []; },
-        disable_save: function () { return []; },
-        perm: function () { return []; },
-        human: function () { return []; },
-        time: function () { return []; },
-        clearpos: function () { return []; },
+        trace: function () {
+            return [];
+        },
+        rule: function () {
+            return [];
+        },
+        siori: function () {
+            return [];
+        },
+        enable_save: function () {
+            return [];
+        },
+        disable_save: function () {
+            return [];
+        },
+        perm: function () {
+            return [];
+        },
+        human: function () {
+            return [];
+        },
+        time: function () {
+            return [];
+        },
+        clearpos: function () {
+            return [];
+        },
         // 释放图片层（freeimage layer="1"）：Valita 中 image 映射到自定义 UI 层，
         // 这里清空自定义 UI 层作为近似清理。
         // freeimage: clear the custom UI layer (approx. since image maps to custom UI).
-        freeimage: function (pm) { return [Instruction('freeimage', { layer: pm.layer || '0', page: pm.page || 'fore' })]; },
-        // Tyrano free 是 freeimage 的别名 / Tyrano free is an alias of freeimage.
-        free: function (pm, ctx) { return TAG_MAP.freeimage(pm, ctx); },
+        freeimage: function (pm) {
+            return [Instruction('freeimage', {layer: pm.layer || '0', page: pm.page || 'fore'})];
+        },
+        // Tyrano free / freeimage：free name="xxx" 释放指定元素，free layer="x" 释放图层。
+        // Tyrano free: name="xxx" removes a named element; layer="x" frees a layer.
+        free: function (pm, ctx) {
+            if (pm.name) return [Instruction('freeelement', {name: pm.name})];
+            return TAG_MAP.freeimage(pm, ctx);
+        },
+        // Tyrano 系统视图（sysview）：自定义存档/读档/backlog/menu 的 HTML 模板。
+        // 引擎使用默认 UI，这里忽略以保持默认行为。
+        // Tyrano sysview: custom HTML templates for save/load/backlog/menu.
+        // The engine uses its own default UI; ignore to keep the default.
+        sysview: function () { return []; },
+        // Tyrano 默认字体设置（deffont）：引擎使用 CSS 控制字体，忽略。
+        // Tyrano deffont: default font settings; the engine uses CSS, ignore.
+        deffont: function () { return []; },
+        // Tyrano 字体设置（font）：引擎使用 CSS，忽略。
+        font: function () { return []; },
         // Tyrano 配置页面 / 消息测试等高级标签：Valita 暂不支持，忽略不中断流程。
         // Tyrano config-page / message-test advanced tags: unsupported, ignore to keep flow.
-        free_layermode: function () { return []; },
-        reset_camera: function () { return [Instruction('cameraMove', { option: { x: 0, y: 0, scale: 1, rot: 0 } })]; },
-        clearstack: function () { return []; },
-        seopt: function () { return []; },
-        configdelay: function () { return []; },
-        config_record_label: function () { return []; },
-        autoconfig: function () { return []; },
-        test_message_start: function () { return []; },
-        test_message_reset: function () { return []; },
+        free_layermode: function () {
+            return [];
+        },
+        reset_camera: function () {
+            return [Instruction('cameraMove', {option: {x: 0, y: 0, scale: 1, rot: 0}})];
+        },
+        clearstack: function () {
+            return [];
+        },
+        seopt: function () {
+            return [];
+        },
+        configdelay: function () {
+            return [];
+        },
+        config_record_label: function () {
+            return [];
+        },
+        autoconfig: function () {
+            return [];
+        },
+        test_message_start: function () {
+            return [];
+        },
+        test_message_reset: function () {
+            return [];
+        },
         // Tyrano 内置菜单按钮：映射到引擎原生菜单/存档/读档面板。
         // Tyrano built-in menu buttons: map to the engine's native panels.
-        showload: function () { return [Instruction('showload', {})]; },
-        showsave: function () { return [Instruction('showsave', {})]; },
-        showmenu: function () { return [Instruction('showmenu', {})]; },
-        showhistory: function () { return [Instruction('showhistory', {})]; },
-        backtitle: function () { return [Instruction('backtitle', {})]; },
+        showload: function () {
+            return [Instruction('showload', {})];
+        },
+        showsave: function () {
+            return [Instruction('showsave', {})];
+        },
+        showmenu: function () {
+            return [Instruction('showmenu', {})];
+        },
+        showhistory: function () {
+            return [Instruction('showhistory', {})];
+        },
+        backtitle: function () {
+            return [Instruction('backtitle', {})];
+        },
 
         // ---- 输入 / CG (Input / CG) ----
         edit: function (pm, ctx) {
@@ -1284,7 +1529,7 @@
             if (pm.text) options.text = pm.text;
             if (pm.ok_text) options.ok_text = pm.ok_text;
             if (pm.target) options.target = pm.target;
-            return [Instruction('input', { options: options })];
+            return [Instruction('input', {options: options})];
         },
         qte_tap: function (pm, ctx) {
             const options = {};
@@ -1292,31 +1537,47 @@
             if (pm.text) options.text = pm.text;
             if (pm.tap_target) options.tap_target = pm.tap_target;
             if (pm.timeout_target) options.timeout_target = pm.timeout_target;
-            return [Instruction('qte', { options: options })];
+            return [Instruction('qte', {options: options})];
         },
         tb_cg: function (pm, ctx) {
-            return [Instruction('unlockCG', { id: pm.id || pm.storage })];
+            return [Instruction('unlockCG', {id: pm.id || pm.storage})];
         },
-        opencg: function () { return [Instruction('openCG', {})]; },
+        opencg: function () {
+            return [Instruction('openCG', {})];
+        },
 
         // ---- 菜单按钮 / 键盘 (Menu buttons / keyboard) ----
-        hidemenubutton: function () { return [Instruction('hidemenubutton', {})]; },
-        showmenubutton: function () { return [Instruction('showmenubutton', {})]; },
-        stop_keyconfig: function () { return [Instruction('stopkeyconfig', {})]; },
-        start_keyconfig: function () { return [Instruction('startkeyconfig', {})]; },
+        hidemenubutton: function () {
+            return [Instruction('hidemenubutton', {})];
+        },
+        showmenubutton: function () {
+            return [Instruction('showmenubutton', {})];
+        },
+        stop_keyconfig: function () {
+            return [Instruction('stopkeyconfig', {})];
+        },
+        start_keyconfig: function () {
+            return [Instruction('startkeyconfig', {})];
+        },
 
         // ---- 清理 (Cleanup) ----
-        clearfix: function () { return [Instruction('clearfix', {})]; },
-        clearlua: function () { return []; },
+        clearfix: function () {
+            return [Instruction('clearfix', {})];
+        },
+        clearlua: function () {
+            return [];
+        },
 
         // ---- 变量 (Variables) ----
         set_valiable: function (pm, ctx) {
             // Tyrano 变量赋值 var=... val=...
-            return [Instruction('setValue', { key: pm.var || pm.name, value: pm.val })];
+            return [Instruction('setValue', {key: pm.var || pm.name, value: pm.val})];
         },
-        set_variable: function (pm, ctx) { return TAG_MAP.set_valiable(pm, ctx); },
+        set_variable: function (pm, ctx) {
+            return TAG_MAP.set_valiable(pm, ctx);
+        },
         set_f: function (pm, ctx) {
-            return [Instruction('setValue', { key: 'f.' + (pm.name || pm.var), value: pm.val })];
+            return [Instruction('setValue', {key: 'f.' + (pm.name || pm.var), value: pm.val})];
         }
     };
 
@@ -1333,14 +1594,14 @@
 
         // 若当前有 face 且与上一次不同，先切换表情
         if (node.face && name && ctx.lastFace[name] !== node.face) {
-            out.push(Instruction('charFace', { name: name, face: node.face, position: 'center' }));
+            out.push(Instruction('charFace', {name: name, face: node.face, position: 'center'}));
             ctx.lastFace[name] = node.face;
             faceHandled = true;
         }
 
         function flush(forcePage) {
             if (buffer) {
-                out.push(Instruction('say', { name: name, text: buffer, voice: '' }));
+                out.push(Instruction('say', {name: name, text: buffer, voice: ''}));
                 buffer = '';
             }
             // forcePage 对应 [p]：强制翻页（Valita 中 say 本身即等待点击）
@@ -1363,10 +1624,10 @@
                     out.push(Instruction('clearText', {}));
                 } else if (tag === 'wait') {
                     flush(false);
-                    out.push(Instruction('wait', { duration: num(pm.time, 0) }));
+                    out.push(Instruction('wait', {duration: num(pm.time, 0)}));
                 } else if (tag === 'chara_face' || tag === 'chara_mod') {
                     if (pm.name && pm.face) {
-                        out.push(Instruction('charFace', { name: pm.name, face: pm.face, position: 'center' }));
+                        out.push(Instruction('charFace', {name: pm.name, face: pm.face, position: 'center'}));
                         ctx.lastFace[pm.name] = pm.face;
                     }
                 } else if (tag === 'font') {
@@ -1380,7 +1641,9 @@
                     const handler = TAG_MAP[tag];
                     if (handler) {
                         const r = handler(pm, ctx);
-                        if (Array.isArray(r)) r.forEach(function (x) { out.push(x); });
+                        if (Array.isArray(r)) r.forEach(function (x) {
+                            out.push(x);
+                        });
                         else if (r) out.push(r);
                     }
                 }
@@ -1469,12 +1732,18 @@
             // script 节点：先提取 mp 赋值（更新 pm），再替换剩余代码。
             if (node.type === 'script') {
                 const cleaned = parseMpAssignments(node.code, pm);
-                return { type: 'script', code: substituteCode(cleaned, pm) };
+                return {type: 'script', code: substituteCode(cleaned, pm)};
             }
             const copy = {};
             for (const k of Object.keys(node)) {
-                if (k === 'type') { copy.type = node.type; continue; }
-                if (k === 'code') { copy.code = substituteCode(node.code, pm); continue; }
+                if (k === 'type') {
+                    copy.type = node.type;
+                    continue;
+                }
+                if (k === 'code') {
+                    copy.code = substituteCode(node.code, pm);
+                    continue;
+                }
                 if (k === 'pm') {
                     const newPm = {};
                     for (const pk of Object.keys(node.pm || {})) {
@@ -1490,7 +1759,7 @@
                 }
                 if (k === 'segments') {
                     copy.segments = (node.segments || []).map(function (seg) {
-                        if (seg.kind === 'text') return { kind: 'text', value: substituteValue(seg.value, pm) };
+                        if (seg.kind === 'text') return {kind: 'text', value: substituteValue(seg.value, pm)};
                         const sc = {};
                         for (const sk of Object.keys(seg)) sc[sk] = seg[sk];
                         if (sc.pm) {
@@ -1522,23 +1791,25 @@
                 case 'script':
                     // 内联脚本（[iscript]...[endscript]）-> eval 指令
                     // Inline script ([iscript]...[endscript]) -> eval instruction.
-                    out.push(Instruction('eval', { code: node.code }));
+                    out.push(Instruction('eval', {code: node.code}));
                     break;
                 case 'label':
-                    out.push(Instruction('label', { name: cleanLabel(node.name) }));
+                    out.push(Instruction('label', {name: cleanLabel(node.name)}));
                     break;
                 case 'speaker':
                     ctx.currentName = node.name || ctx.currentName;
                     if (node.face) {
                         ctx.currentFace = node.face;
                         if (node.name) {
-                            out.push(Instruction('charFace', { name: node.name, face: node.face, position: 'center' }));
+                            out.push(Instruction('charFace', {name: node.name, face: node.face, position: 'center'}));
                             ctx.lastFace[node.name] = node.face;
                         }
                     }
                     break;
                 case 'text':
-                    textToInstr(node, ctx).forEach(function (x) { out.push(x); });
+                    textToInstr(node, ctx).forEach(function (x) {
+                        out.push(x);
+                    });
                     break;
                 case 'tag': {
                     // 宏调用优先于内置标签 / macro call takes precedence over built-in tags
@@ -1552,7 +1823,9 @@
                     const handler = TAG_MAP[node.tag];
                     if (handler) {
                         const r = handler(wrapDynamicPm(node.pm || {}), ctx);
-                        if (Array.isArray(r)) r.forEach(function (x) { out.push(x); });
+                        if (Array.isArray(r)) r.forEach(function (x) {
+                            out.push(x);
+                        });
                         else if (r) out.push(r);
                     } else {
                         ctx.warnings.push('未映射的标签 (unmapped tag): @' + node.tag);
@@ -1565,7 +1838,7 @@
         }
 
         processNodes(tree);
-        return { instructions: out, warnings: ctx.warnings };
+        return {instructions: out, warnings: ctx.warnings};
     }
 
     // -------------------------------------------------------------------------
@@ -1574,68 +1847,125 @@
     // -------------------------------------------------------------------------
     function instrToCode(ins) {
         switch (ins.type) {
-            case 'label':        return 'VE.label(' + jsStr(ins.name) + ');';
-            case 'jump':         return 'VE.jump(' + jsStr(ins.label) + ');';
-            case 'call':         return 'VE.call(' + jsStr(ins.file) + ', ' + jsStr(ins.label) + ');';
-            case 'return':       return 'VE.returnCall();';
-            case 'say':          return 'VE.say(' + jsStr(ins.name) + ', ' + jsStr(ins.text) + (ins.voice ? ', ' + jsStr(ins.voice) : '') + ');';
-            case 'ptext':        return 'VE.ptext(' + jsStr(ins.text) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'mtext':        return 'VE.mtext(' + jsStr(ins.text) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'clearText':    return 'VE.clearText();';
-            case 'wait':         return 'VE.wait(' + (ins.duration || 0) + ');';
-            case 'waitClick':    return 'VE.waitClick();';
-            case 'bg':           return 'VE.bg(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'bgNext':       return 'VE.bgNext(' + jsStr(ins.url) + ');';
-            case 'bgSwitch':     return 'VE.bgSwitch();';
-            case 'showCharacter':return 'VE.showChar(' + jsStr(ins.name) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'hideCharacter':return 'VE.hideChar(' + jsStr(ins.name) + (ins.option && Object.keys(ins.option).length ? ', ' + jsObj(ins.option) : '') + ');';
-            case 'hideAllCharacters': return 'VE.hideAllCharacters(' + (ins.time || 0) + ', ' + (ins.wait || false) + ');';
-            case 'charFace':     return 'VE.setCharFace(' + jsStr(ins.name) + ', ' + jsStr(ins.face) + (ins.position ? ', ' + jsStr(ins.position) : '') + ');';
-            case 'moveChar':     return 'VE.moveChar(' + jsStr(ins.name) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'setCustomUI':  return 'VE.setCustomUI(' + jsStr(ins.html) + (ins.option ? ', ' + jsObj(ins.option) : '') + ');';
-            case 'bgm':          return 'VE.bgm(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'stopBgm':      return 'VE.stopbgm(' + jsObj(ins.option || {}) + ');';
-            case 'snd':          return 'VE.playse(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'stopSeCmd':    return 'VE.stopse(' + (ins.buf === undefined ? 'undefined' : ins.buf) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'voice':        return 'VE.playvoice(' + jsStr(ins.url) + ');';
-            case 'stopVoice':    return 'VE.stopvoice();';
-            case 'effect':       return 'VE.effect(' + jsStr(ins.effect) + ', ' + jsObj(ins.options || {}) + ');';
-            case 'stopEffect':   return 'VE.stopEffect();';
-            case 'title':        return 'VE.title(' + jsObj(ins.option || {}) + ');';
-            case 'choice':       return 'VE.choice(' + jsObj(ins.options) + ');';
+            case 'label':
+                return 'VE.label(' + jsStr(ins.name) + ');';
+            case 'jump':
+                return 'VE.jump(' + jsStr(ins.label) + ');';
+            case 'call':
+                return 'VE.call(' + jsStr(ins.file) + ', ' + jsStr(ins.label) + ');';
+            case 'return':
+                return 'VE.returnCall();';
+            case 'say':
+                return 'VE.say(' + jsStr(ins.name) + ', ' + jsStr(ins.text) + (ins.voice ? ', ' + jsStr(ins.voice) : '') + ');';
+            case 'ptext':
+                return 'VE.ptext(' + jsStr(ins.text) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'mtext':
+                return 'VE.mtext(' + jsStr(ins.text) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'clearText':
+                return 'VE.clearText();';
+            case 'wait':
+                return 'VE.wait(' + (ins.duration || 0) + ');';
+            case 'waitClick':
+                return 'VE.waitClick();';
+            case 'bg':
+                return 'VE.bg(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'bgNext':
+                return 'VE.bgNext(' + jsStr(ins.url) + ');';
+            case 'bgSwitch':
+                return 'VE.bgSwitch();';
+            case 'showCharacter':
+                return 'VE.showChar(' + jsStr(ins.name) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'hideCharacter':
+                return 'VE.hideChar(' + jsStr(ins.name) + (ins.option && Object.keys(ins.option).length ? ', ' + jsObj(ins.option) : '') + ');';
+            case 'hideAllCharacters':
+                return 'VE.hideAllCharacters(' + (ins.time || 0) + ', ' + (ins.wait || false) + ');';
+            case 'charFace':
+                return 'VE.setCharFace(' + jsStr(ins.name) + ', ' + jsStr(ins.face) + (ins.position ? ', ' + jsStr(ins.position) : '') + ');';
+            case 'moveChar':
+                return 'VE.moveChar(' + jsStr(ins.name) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'setCustomUI':
+                return 'VE.setCustomUI(' + jsStr(ins.html) + (ins.option ? ', ' + jsObj(ins.option) : '') + ');';
+            case 'bgm':
+                return 'VE.bgm(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'stopBgm':
+                return 'VE.stopbgm(' + jsObj(ins.option || {}) + ');';
+            case 'snd':
+                return 'VE.playse(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'stopSeCmd':
+                return 'VE.stopse(' + (ins.buf === undefined ? 'undefined' : ins.buf) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'voice':
+                return 'VE.playvoice(' + jsStr(ins.url) + ');';
+            case 'stopVoice':
+                return 'VE.stopvoice();';
+            case 'effect':
+                return 'VE.effect(' + jsStr(ins.effect) + ', ' + jsObj(ins.options || {}) + ');';
+            case 'stopEffect':
+                return 'VE.stopEffect();';
+            case 'title':
+                return 'VE.title(' + jsObj(ins.option || {}) + ');';
+            case 'choice':
+                return 'VE.choice(' + jsObj(ins.options) + ');';
             case 'if': {
                 const t = ins.then && ins.then.jump ? '{ jump: ' + jsStr(ins.then.jump) + ' }' : '{ exec: true }';
                 const e = ins.else && ins.else.jump ? '{ jump: ' + jsStr(ins.else.jump) + ' }' : '{}';
                 return 'VE.ifcond(' + jsStr(ins.cond) + ', ' + t + ', ' + e + ');';
             }
-            case 'eval':         return 'VE.evalscript(' + jsStr(ins.code) + ');';
-            case 'setValue':     return 'VE.setValue(' + jsStr(ins.key) + ', ' + jsStr(ins.value) + ');';
-            case 'setSwitch':    return 'VE.setSwitch(' + jsStr(ins.key) + ', ' + (typeof ins.value === 'boolean' ? ins.value : jsStr(ins.value)) + ');';
-            case 'mask':         return 'VE.mask(' + jsStr(ins.color) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'maskOff':      return 'VE.maskOff(' + jsObj(ins.option || {}) + ');';
-            case 'quake':        return 'VE.quake(' + jsObj(ins.option || {}) + ');';
-            case 'shakeChar':    return 'VE.shakeChar(' + jsStr(ins.name) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'bgmovie':      return 'VE.bgmovie(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
-            case 'bgmovieOff':   return 'VE.bgmovieOff();';
-            case 'video':        return 'VE.video(' + jsObj(ins.option || {}) + ');';
-            case 'stopVideo':    return 'VE.stopVideo();';
-            case 'button':       return 'VE.button(' + jsObj(ins.options || {}) + ');';
-            case 'glink':        return 'VE.glink(' + jsObj(ins.options || {}) + ');';
-            case 'qte':          return 'VE.qte(' + jsObj(ins.options || {}) + ');';
-            case 'input':        return 'VE.input(' + jsObj(ins.options || {}) + ');';
-            case 'unlockCG':     return 'VE.unlockCG(' + jsStr(ins.id) + ');';
-            case 'openCG':       return 'VE.openCG();';
-            case 'moveBg':       return 'VE.moveBg(' + jsObj(ins.option || {}) + ');';
-            case 'lensMoveBg':   return 'VE.lensMoveBg(' + jsObj(ins.option || {}) + ');';
-            case 'cameraMove':   return 'VE.cameraMove(' + jsObj(ins.option || {}) + ');';
-            case 'lens':         return 'VE.lens(' + jsObj(ins.option || {}) + ');';
-            case 'anim':         return 'VE.animate(' + jsStr(ins.name) + ', ' + jsStr(ins.anim) + ', ' + jsObj(ins.options || {}) + ');';
-            case 'hidemenubutton': return 'VE.hidemenubutton();';
-            case 'showmenubutton': return 'VE.showmenubutton();';
-            case 'stopkeyconfig':  return 'VE.stopkeyconfig();';
-            case 'startkeyconfig': return 'VE.startkeyconfig();';
-            case 'clearfix':     return 'VE.clearfix();';
-            case 'setCharacter': return 'VE.regCharacter(' + jsStr(ins.name) + ', ' + jsObj(ins.options || {}) + ');';
+            case 'eval':
+                return 'VE.evalscript(' + jsStr(ins.code) + ');';
+            case 'setValue':
+                return 'VE.setValue(' + jsStr(ins.key) + ', ' + jsStr(ins.value) + ');';
+            case 'setSwitch':
+                return 'VE.setSwitch(' + jsStr(ins.key) + ', ' + (typeof ins.value === 'boolean' ? ins.value : jsStr(ins.value)) + ');';
+            case 'mask':
+                return 'VE.mask(' + jsStr(ins.color) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'maskOff':
+                return 'VE.maskOff(' + jsObj(ins.option || {}) + ');';
+            case 'quake':
+                return 'VE.quake(' + jsObj(ins.option || {}) + ');';
+            case 'shakeChar':
+                return 'VE.shakeChar(' + jsStr(ins.name) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'bgmovie':
+                return 'VE.bgmovie(' + jsStr(ins.url) + ', ' + jsObj(ins.option || {}) + ');';
+            case 'bgmovieOff':
+                return 'VE.bgmovieOff();';
+            case 'video':
+                return 'VE.video(' + jsObj(ins.option || {}) + ');';
+            case 'stopVideo':
+                return 'VE.stopVideo();';
+            case 'button':
+                return 'VE.button(' + jsObj(ins.options || {}) + ');';
+            case 'glink':
+                return 'VE.glink(' + jsObj(ins.options || {}) + ');';
+            case 'qte':
+                return 'VE.qte(' + jsObj(ins.options || {}) + ');';
+            case 'input':
+                return 'VE.input(' + jsObj(ins.options || {}) + ');';
+            case 'unlockCG':
+                return 'VE.unlockCG(' + jsStr(ins.id) + ');';
+            case 'openCG':
+                return 'VE.openCG();';
+            case 'moveBg':
+                return 'VE.moveBg(' + jsObj(ins.option || {}) + ');';
+            case 'lensMoveBg':
+                return 'VE.lensMoveBg(' + jsObj(ins.option || {}) + ');';
+            case 'cameraMove':
+                return 'VE.cameraMove(' + jsObj(ins.option || {}) + ');';
+            case 'lens':
+                return 'VE.lens(' + jsObj(ins.option || {}) + ');';
+            case 'anim':
+                return 'VE.animate(' + jsStr(ins.name) + ', ' + jsStr(ins.anim) + ', ' + jsObj(ins.options || {}) + ');';
+            case 'hidemenubutton':
+                return 'VE.hidemenubutton();';
+            case 'showmenubutton':
+                return 'VE.showmenubutton();';
+            case 'stopkeyconfig':
+                return 'VE.stopkeyconfig();';
+            case 'startkeyconfig':
+                return 'VE.startkeyconfig();';
+            case 'clearfix':
+                return 'VE.clearfix();';
+            case 'setCharacter':
+                return 'VE.regCharacter(' + jsStr(ins.name) + ', ' + jsObj(ins.options || {}) + ');';
             default:
                 return '// [未生成代码] unknown instruction: ' + ins.type;
         }
@@ -1654,9 +1984,11 @@
         lines.push('  VE.runAll();');
         lines.push('})();');
         const warnings = res.warnings.length
-            ? '\n/* 警告 (warnings):\n' + res.warnings.map(function (w) { return ' * ' + w; }).join('\n') + '\n */'
+            ? '\n/* 警告 (warnings):\n' + res.warnings.map(function (w) {
+            return ' * ' + w;
+        }).join('\n') + '\n */'
             : '';
-        return { code: lines.join('\n'), warnings: res.warnings };
+        return {code: lines.join('\n'), warnings: res.warnings};
     }
 
     // -------------------------------------------------------------------------
@@ -1666,10 +1998,10 @@
         opts = opts || {};
         if (opts.mode === 'script') {
             const r = toScript(ksText, opts);
-            return { mode: 'script', code: r.code, warnings: r.warnings };
+            return {mode: 'script', code: r.code, warnings: r.warnings};
         }
         const r = toInstructions(ksText);
-        return { mode: 'instructions', instructions: r.instructions, warnings: r.warnings };
+        return {mode: 'instructions', instructions: r.instructions, warnings: r.warnings};
     }
 
     return {
