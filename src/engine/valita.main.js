@@ -3655,16 +3655,24 @@ function showCharacter(name, option) {
     // 若角色已在屏（chara_mod 换图）且未显式指定位置，保持当前位置不重置。
     if (wasShown && !option.position && option.left === undefined && option.top === undefined) {
         // 保持当前位置
-    } else if (option.position === 'left') {
-        charWrapper.style.left = '10%';
+    } else if (option.position === 'left' || option.position === 'l') {
+        var posX = (window.__tyranoConfig && window.__tyranoConfig['scPositionX.left']) || 160;
+        charWrapper.style.left = scaleCoord(posX, true) + 'px';
         charWrapper.style.right = 'auto';
         charWrapper.style.transform = 'none';
         charWrapper.dataset.initialPosition = 'left';
-    } else if (option.position === 'right') {
-        charWrapper.style.right = '10%';
-        charWrapper.style.left = 'auto';
+    } else if (option.position === 'right' || option.position === 'r') {
+        var posX = (window.__tyranoConfig && window.__tyranoConfig['scPositionX.right']) || 480;
+        charWrapper.style.left = scaleCoord(posX, true) + 'px';
+        charWrapper.style.right = 'auto';
         charWrapper.style.transform = 'none';
         charWrapper.dataset.initialPosition = 'right';
+    } else if (option.position === 'center' || option.position === 'c') {
+        var posX = (window.__tyranoConfig && window.__tyranoConfig['scPositionX.center']) || 320;
+        charWrapper.style.left = scaleCoord(posX, true) + 'px';
+        charWrapper.style.transform = 'translateX(-50%)';
+        charWrapper.style.right = 'auto';
+        charWrapper.dataset.initialPosition = 'center';
     } else if (option.left !== undefined || option.top !== undefined) {
         // 显式坐标，不自动居中
     } else {
