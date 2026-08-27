@@ -1,11 +1,11 @@
 /**
  * Valita Gal-game Engine - Script Generator
  * Version 0.0.1 alpha
- * 
+ *
  * A fluent API for building visual novel scripts using function chaining.
  * This module provides a set of global functions that generate script instructions
  * which can be executed by the main engine.
- * 
+ *
  * Usage Example:
  *   reset();
  *   bg('background.jpg');
@@ -15,19 +15,19 @@
  *   const script = build();
  *   window.script = script;
  *   executeNext();
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
- * 
+ *
  *     http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- * 
+ *
  * @author 林晚晚ss
  * @license Apache-2.0
  */
@@ -146,7 +146,7 @@ function regCharacter(name, a, b, c) {
         setCharacter(name, options);
     } else {
         console.warn('regCharacter: setCharacter not available yet, deferring to script instruction');
-        __add({ type: 'setCharacter', name: name, options: options });
+        __add({type: 'setCharacter', name: name, options: options});
     }
 }
 
@@ -177,11 +177,11 @@ function setCostume(name, costume) {
 /**
  * Adds a dialogue line to the script
  * This displays character name and text with typewriter effect
- * 
+ *
  * @param {string} name - Character name to display
  * @param {string} text - Dialogue text to display
  * @param {string} [voice] - Optional URL to voice audio file
- * 
+ *
  * @example
  * say('Alice', 'Hello, nice to meet you!', 'voice/line001.mp3');
  */
@@ -200,11 +200,11 @@ function say(name, text, voice) {
 
 /**
  * Changes a character's expression while keeping them visible
- * 
+ *
  * @param {string} name - Character identifier (must be registered)
  * @param {string} face - Expression/state name to display
  * @param {string} [position] - Optional position: 'left', 'center', or 'right'
- * 
+ *
  * @example
  * setCharFace('Alice', 'happy', 'center');
  */
@@ -247,10 +247,10 @@ function choice(options) {
 
 /**
  * Makes a character nod (up and down motion)
- * 
+ *
  * @param {string} name - Character identifier
  * @param {number} [times=1] - Number of times to nod
- * 
+ *
  * @example
  * nod('Alice', 2);
  */
@@ -265,10 +265,10 @@ function nod(name, times) {
 
 /**
  * Makes a character shake (side to side motion)
- * 
+ *
  * @param {string} name - Character identifier
  * @param {number} [times=1] - Number of times to shake
- * 
+ *
  * @example
  * shake('Alice', 3);
  */
@@ -283,10 +283,10 @@ function shake(name, times) {
 
 /**
  * Makes a character walk to the left
- * 
+ *
  * @param {string} name - Character identifier
  * @param {number} [steps=1] - Number of steps to take
- * 
+ *
  * @example
  * walkLeft('Alice', 2);
  */
@@ -301,10 +301,10 @@ function walkLeft(name, steps) {
 
 /**
  * Makes a character walk to the right
- * 
+ *
  * @param {string} name - Character identifier
  * @param {number} [steps=1] - Number of steps to take
- * 
+ *
  * @example
  * walkRight('Alice', 2);
  */
@@ -319,9 +319,9 @@ function walkRight(name, steps) {
 
 /**
  * Makes a character leave by walking off-screen to the left
- * 
+ *
  * @param {string} name - Character identifier
- * 
+ *
  * @example
  * leaveLeft('Alice');
  */
@@ -335,9 +335,9 @@ function leaveLeft(name) {
 
 /**
  * Makes a character leave by walking off-screen to the right
- * 
+ *
  * @param {string} name - Character identifier
- * 
+ *
  * @example
  * leaveRight('Alice');
  */
@@ -351,12 +351,12 @@ function leaveRight(name) {
 
 /**
  * Plays a custom animation on a character
- * 
+ *
  * @param {string} name - Character identifier
  * @param {string} animation - Animation name (must be defined in CSS)
  * @param {Object} [options={}] - Animation options
  * @param {string} [options.duration] - Animation duration (e.g., '0.5s')
- * 
+ *
  * @example
  * animate('Alice', 'customBounce', { duration: '1s' });
  */
@@ -376,9 +376,9 @@ function animate(name, animation, options) {
 /**
  * Loads a background image into the secondary layer
  * Used for creating smooth transitions between backgrounds
- * 
+ *
  * @param {string} url - URL of the background image
- * 
+ *
  * @example
  * bgNext('scenes/corridor.jpg');
  * bgSwitch(); // Then switch to show the new background
@@ -393,7 +393,7 @@ function bgNext(url) {
 /**
  * Switches between the two background layers
  * Creates a smooth transition effect by toggling visibility
- * 
+ *
  * @example
  * bgNext('scenes/corridor.jpg');
  * bgSwitch();
@@ -410,12 +410,12 @@ function bgSwitch() {
 
 /**
  * Shows a character at a specified position with a specific expression
- * 
+ *
  * @param {string} name - Character identifier (must be registered)
  * @param {Object} option - Display configuration
  * @param {string} option.status - Expression/state name to display
  * @param {string} [option.position] - Position: 'left', 'center', or 'right' (default: 'center')
- * 
+ *
  * @example
  * showChar('Alice', { status: 'normal', position: 'center' });
  */
@@ -438,9 +438,9 @@ function showChar(name, option) {
 
 /**
  * Hides a character from the screen
- * 
+ *
  * @param {string} name - Character identifier
- * 
+ *
  * @example
  * hideChar('Alice');
  */
@@ -457,12 +457,12 @@ function hideChar(name) {
 
 /**
  * Stops the currently playing background music
- * 
+ *
  * @example
  * haltBgm();
  */
 function haltBgm() {
-    __add({ type: 'stopBgm' });
+    __add({type: 'stopBgm'});
 }
 
 // =============================================================================
@@ -472,9 +472,9 @@ function haltBgm() {
 /**
  * Plays voice audio for a character
  * Voice audio plays once and does not loop
- * 
+ *
  * @param {string} url - URL of the voice file
- * 
+ *
  * @example
  * voice('voice/line001.mp3');
  */
@@ -487,12 +487,12 @@ function voice(url) {
 
 /**
  * Stops the currently playing voice audio
- * 
+ *
  * @example
  * haltVoice();
  */
 function haltVoice() {
-    __add({ type: 'stopVoice' });
+    __add({type: 'stopVoice'});
 }
 
 // =============================================================================
@@ -503,9 +503,9 @@ function haltVoice() {
  * Plays a sound effect
  * Sound effects play once and do not loop
  * Multiple sound effects can play simultaneously
- * 
+ *
  * @param {string} url - URL of the sound effect file
- * 
+ *
  * @example
  * snd('effects/door_open.mp3');
  */
@@ -518,12 +518,12 @@ function snd(url) {
 
 /**
  * Stops all currently playing sound effects
- * 
+ *
  * @example
  * haltSnd();
  */
 function haltSnd() {
-    __add({ type: 'stopSnd' });
+    __add({type: 'stopSnd'});
 }
 
 // =============================================================================
@@ -533,14 +533,14 @@ function haltSnd() {
 /**
  * Starts a visual effect on the canvas
  * Available effects: 'glitch', 'distortion', 'oldTV'
- * 
+ *
  * @param {string} name - Effect name
  * @param {Object} [options={}] - Effect-specific options
  * @param {number} [options.intensity] - Intensity for glitch/distortion (0.0 - 1.0)
  * @param {number} [options.strength] - Strength for distortion (0.0 - 1.0)
  * @param {number} [options.noise] - Noise intensity for oldTV (0.0 - 1.0)
  * @param {number} [options.scanline] - Scanline intensity for oldTV (0.0 - 1.0)
- * 
+ *
  * @example
  * effect('glitch', { intensity: 0.8 });
  * effect('oldTV', { noise: 0.5, scanline: 0.7 });
@@ -555,12 +555,12 @@ function effect(name, options) {
 
 /**
  * Stops the currently playing visual effect
- * 
+ *
  * @example
  * stopEffect();
  */
 function stopEffect() {
-    __add({ type: 'stopEffect' });
+    __add({type: 'stopEffect'});
 }
 
 // =============================================================================
@@ -569,7 +569,7 @@ function stopEffect() {
 
 /**
  * Displays the title screen with menu options
- * 
+ *
  * @param {Object} option - Title screen configuration
  * @param {string|Object} option.background - Background image URL or configuration
  * @param {Array<Object>} option.menu - Array of menu buttons
@@ -577,7 +577,7 @@ function stopEffect() {
  * @param {Function} option.menu[].function - Click handler function
  * @param {Object} [option.menu[].position] - Absolute position { x, y }
  * @param {Object} [option.menuPos] - Menu container position { x, y }
- * 
+ *
  * @example
  * title({
  *   background: 'images/title_bg.jpg',
@@ -600,9 +600,9 @@ function title(option) {
 
 /**
  * Pauses script execution for a specified duration
- * 
+ *
  * @param {number} ms - Duration to wait in milliseconds
- * 
+ *
  * @example
  * wait(1000); // Wait 1 second
  */
@@ -629,7 +629,7 @@ function wait(ms) {
  * @example setValue('affinity', 10);
  */
 function setValue(key, value) {
-    __add({ type: 'setValue', key: key, value: value });
+    __add({type: 'setValue', key: key, value: value});
 }
 
 /**
@@ -654,7 +654,7 @@ function pushValue(key, value) {
  * @example setSwitch('unlocked', true);
  */
 function setSwitch(key, value) {
-    __add({ type: 'setSwitch', key: key, value: value });
+    __add({type: 'setSwitch', key: key, value: value});
 }
 
 /**
@@ -670,7 +670,7 @@ function getSwitch(key) {
  * @example setCharScale('Alice', 1.2);
  */
 function setCharScale(name, scale) {
-    __add({ type: 'setCharScale', name: name, scale: scale });
+    __add({type: 'setCharScale', name: name, scale: scale});
 }
 
 /**
@@ -678,7 +678,7 @@ function setCharScale(name, scale) {
  * @example setGlobalCharScale(0.9);
  */
 function setGlobalCharScale(scale) {
-    __add({ type: 'setGlobalCharScale', scale: scale });
+    __add({type: 'setGlobalCharScale', scale: scale});
 }
 
 /**
@@ -686,7 +686,7 @@ function setGlobalCharScale(scale) {
  * @example resetChar('Alice');
  */
 function resetChar(name) {
-    __add({ type: 'resetChar', name: name });
+    __add({type: 'resetChar', name: name});
 }
 
 /**
@@ -694,7 +694,7 @@ function resetChar(name) {
  * @example moveBg({ x: -40, y: 0 });
  */
 function moveBg(option) {
-    __add({ type: 'moveBg', option: option || {} });
+    __add({type: 'moveBg', option: option || {}});
 }
 
 /**
@@ -702,7 +702,7 @@ function moveBg(option) {
  * @example bgMovable(true);
  */
 function bgMovable(enabled) {
-    __add({ type: 'bgMovable', enabled: enabled });
+    __add({type: 'bgMovable', enabled: enabled});
 }
 
 /**
@@ -710,7 +710,7 @@ function bgMovable(enabled) {
  * @example lensMoveBg({ x: 30 });
  */
 function lensMoveBg(option) {
-    __add({ type: 'lensMoveBg', option: option || {} });
+    __add({type: 'lensMoveBg', option: option || {}});
 }
 
 /**
@@ -718,7 +718,7 @@ function lensMoveBg(option) {
  * @example cameraMove({ x: 0, y: -20, scale: 1.1, rot: 2 });
  */
 function cameraMove(option) {
-    __add({ type: 'cameraMove', option: option || {} });
+    __add({type: 'cameraMove', option: option || {}});
 }
 
 /**
@@ -726,7 +726,7 @@ function cameraMove(option) {
  * @example lens({ scale: 1.2 }); lens({ reset: true });
  */
 function lens(option) {
-    __add({ type: 'lens', option: option || {} });
+    __add({type: 'lens', option: option || {}});
 }
 
 /**
@@ -734,7 +734,7 @@ function lens(option) {
  * @example video({ url: 'op.mp4', loop: true, muted: false });
  */
 function video(option) {
-    __add({ type: 'video', option: option || {} });
+    __add({type: 'video', option: option || {}});
 }
 
 /**
@@ -742,7 +742,7 @@ function video(option) {
  * @example stopVideo();
  */
 function stopVideo() {
-    __add({ type: 'stopVideo' });
+    __add({type: 'stopVideo'});
 }
 
 /**
@@ -750,7 +750,7 @@ function stopVideo() {
  * @example setCustomUI('<div class="hud">HP: 100</div>');
  */
 function setCustomUI(html) {
-    __add({ type: 'setCustomUI', html: html });
+    __add({type: 'setCustomUI', html: html});
 }
 
 /**
@@ -767,7 +767,7 @@ function registerPage(name, builder) {
  * @example openScreen('map');
  */
 function openScreen(name) {
-    __add({ type: 'openScreen', name: name });
+    __add({type: 'openScreen', name: name});
 }
 
 /**
@@ -775,7 +775,7 @@ function openScreen(name) {
  * @example closeScreen();
  */
 function closeScreen() {
-    __add({ type: 'closeScreen' });
+    __add({type: 'closeScreen'});
 }
 
 /**
@@ -799,7 +799,7 @@ function openSettingsPanel() {
  * @example moveChar('Alice', { left: '10%', time: 800, effect: 'easeInOutCubic', wait: true });
  */
 function moveChar(name, option) {
-    __add({ type: 'moveChar', name: name, option: option || {} });
+    __add({type: 'moveChar', name: name, option: option || {}});
 }
 
 /**
@@ -808,7 +808,7 @@ function moveChar(name, option) {
  * @param {Object} option - { direction:'x'|'y', count, swing, time }
  */
 function shakeChar(name, option) {
-    __add({ type: 'shakeChar', name: name, option: option || {} });
+    __add({type: 'shakeChar', name: name, option: option || {}});
 }
 
 // ---- 背景：过渡 / 遮罩 / 背景视频 / 震动 -----------------------------------
@@ -818,7 +818,7 @@ function shakeChar(name, option) {
  * @param {Object} [option] - { method:'fadeIn'|'fadeInLeft'|'fadeInUp'|'crossfade', time }
  */
 function bg(url, option) {
-    __add({ type: 'bg', url: url, option: option || {} });
+    __add({type: 'bg', url: url, option: option || {}});
 }
 
 /**
@@ -827,7 +827,7 @@ function bg(url, option) {
  * @param {Object} [option] - { time, effect }
  */
 function mask(color, option) {
-    __add({ type: 'mask', color: color || '#000000', option: option || {} });
+    __add({type: 'mask', color: color || '#000000', option: option || {}});
 }
 
 /**
@@ -835,7 +835,7 @@ function mask(color, option) {
  * @param {Object} [option] - { time }
  */
 function maskOff(option) {
-    __add({ type: 'maskOff', option: option || {} });
+    __add({type: 'maskOff', option: option || {}});
 }
 
 /**
@@ -843,7 +843,7 @@ function maskOff(option) {
  * @param {Object} [option] - { time, count, hmax, vmax }
  */
 function quake(option) {
-    __add({ type: 'quake', option: option || {} });
+    __add({type: 'quake', option: option || {}});
 }
 
 /**
@@ -852,14 +852,14 @@ function quake(option) {
  * @param {Object} [option] - { loop }
  */
 function bgmovie(url, option) {
-    __add({ type: 'bgmovie', url: url, option: option || {} });
+    __add({type: 'bgmovie', url: url, option: option || {}});
 }
 
 /**
  * 关闭背景视频（对应 bgmovie_storage="none"）。
  */
 function bgmovieOff() {
-    __add({ type: 'bgmovieOff' });
+    __add({type: 'bgmovieOff'});
 }
 
 // ---- 音频 ----------------------------------------------------------------
@@ -869,7 +869,7 @@ function bgmovieOff() {
  * @param {Object} [option] - { loop, volume, fadein, time }
  */
 function bgm(url, option) {
-    __add({ type: 'bgm', url: url, option: option || {} });
+    __add({type: 'bgm', url: url, option: option || {}});
 }
 
 /**
@@ -877,7 +877,7 @@ function bgm(url, option) {
  * @param {Object} [option] - { fadeout, time }
  */
 function stopbgm(option) {
-    __add({ type: 'stopBgm', option: option || {} });
+    __add({type: 'stopBgm', option: option || {}});
 }
 
 /**
@@ -886,7 +886,7 @@ function stopbgm(option) {
  * @param {Object} [option] - { buf, loop, volume, fadein, time }
  */
 function playse(url, option) {
-    __add({ type: 'snd', url: url, option: option || {} });
+    __add({type: 'snd', url: url, option: option || {}});
 }
 
 /**
@@ -895,7 +895,7 @@ function playse(url, option) {
  * @param {Object} [options] - { fadeout, time }
  */
 function stopse(buf, options) {
-    __add({ type: 'stopSeCmd', buf: buf, option: options || {} });
+    __add({type: 'stopSeCmd', buf: buf, option: options || {}});
 }
 
 /**
@@ -903,14 +903,14 @@ function stopse(buf, options) {
  * @param {string} url - 语音地址
  */
 function playvoice(url) {
-    __add({ type: 'voice', url: url });
+    __add({type: 'voice', url: url});
 }
 
 /**
  * 停止语音（对应 stopvoice）。
  */
 function stopvoice() {
-    __add({ type: 'stopVoice' });
+    __add({type: 'stopVoice'});
 }
 
 // ---- 交互：自定义按钮 / QTE / 输入框 ---------------------------------------
@@ -919,7 +919,7 @@ function stopvoice() {
  * @param {Object} options - { graphic, enterimg, x, y, width, height, target }
  */
 function button(options) {
-    __add({ type: 'button', options: options || {} });
+    __add({type: 'button', options: options || {}});
 }
 
 /**
@@ -927,7 +927,7 @@ function button(options) {
  * @param {Object} options - { text, graphic, enterimg, color, font_color, x, y, width, height, size, bold, target, storage, role }
  */
 function glink(options) {
-    __add({ type: 'glink', options: options || {} });
+    __add({type: 'glink', options: options || {}});
 }
 
 /**
@@ -936,14 +936,14 @@ function glink(options) {
  * @param {string} [target] - 子场景内标签名（空则从开头执行）
  */
 function sleepGame(file, target) {
-    __add({ type: 'sleepgame', file: file || '', label: target || '' });
+    __add({type: 'sleepgame', file: file || '', label: target || ''});
 }
 
 /**
  * 关闭子场景并恢复主流程（对应 Tyrano awakegame）。
  */
 function awakeGame() {
-    __add({ type: 'awakegame' });
+    __add({type: 'awakegame'});
 }
 
 /**
@@ -951,7 +951,7 @@ function awakeGame() {
  * @param {Object} options - { time, text, random_position, x, y, tap_target, timeout_target }
  */
 function qte(options) {
-    __add({ type: 'qte', options: options || {} });
+    __add({type: 'qte', options: options || {}});
 }
 
 /**
@@ -959,7 +959,7 @@ function qte(options) {
  * @param {Object} options - { text, ok_text, target }
  */
 function input(options) {
-    __add({ type: 'input', options: options || {} });
+    __add({type: 'input', options: options || {}});
 }
 
 // ---- 系统：label / jump / call / if / eval --------------------------------
@@ -968,7 +968,7 @@ function input(options) {
  * @param {string} name - 标签名
  */
 function label(name) {
-    __add({ type: 'label', name: name });
+    __add({type: 'label', name: name});
 }
 
 /**
@@ -976,7 +976,7 @@ function label(name) {
  * @param {string} name - 目标标签名
  */
 function jump(name) {
-    __add({ type: 'jump', label: name });
+    __add({type: 'jump', label: name});
 }
 
 /**
@@ -986,7 +986,7 @@ function jump(name) {
  * @param {string} labelName - 目标标签
  */
 function call(file, labelName) {
-    __add({ type: 'call', file: file, label: labelName });
+    __add({type: 'call', file: file, label: labelName});
 }
 
 /**
@@ -996,7 +996,7 @@ function call(file, labelName) {
  * @param {Object} [elseBranch] - { jump:'label' } 不满足时跳转
  */
 function ifcond(cond, thenBranch, elseBranch) {
-    __add({ type: 'if', cond: cond, then: thenBranch || {}, else: elseBranch || {} });
+    __add({type: 'if', cond: cond, then: thenBranch || {}, else: elseBranch || {}});
 }
 
 /**
@@ -1004,7 +1004,7 @@ function ifcond(cond, thenBranch, elseBranch) {
  * @param {string} code - JS 代码字符串
  */
 function evalscript(code) {
-    __add({ type: 'eval', code: code });
+    __add({type: 'eval', code: code});
 }
 
 // ---- CG 系统 --------------------------------------------------------------
@@ -1017,10 +1017,10 @@ function cgDefine(id, storage) {
     // 支持多图轮播：storage 为数组时表示多张差分图
     const list = Array.isArray(storage) ? storage : [storage];
     if (typeof window !== 'undefined' && window.ve && window.ve.cgList) {
-        window.ve.cgList.push({ id: id, storage: list });
+        window.ve.cgList.push({id: id, storage: list});
     } else {
         if (typeof cgListBuffer === 'undefined') var cgListBuffer = [];
-        cgListBuffer.push({ id: id, storage: list });
+        cgListBuffer.push({id: id, storage: list});
     }
 }
 
@@ -1029,14 +1029,14 @@ function cgDefine(id, storage) {
  * @param {string} id - CG ID
  */
 function unlockCG(id) {
-    __add({ type: 'unlockCG', id: id });
+    __add({type: 'unlockCG', id: id});
 }
 
 /**
  * 打开 CG 画廊（对应 openCG）。
  */
 function openCG() {
-    __add({ type: 'openCG' });
+    __add({type: 'openCG'});
 }
 
 // ---- call 指令的引擎侧处理：跳转外部脚本标签 ------------------------------
@@ -1049,7 +1049,7 @@ function openCG() {
  * @param {Object} [option] - { x, y, size, color, bold, edge, shadow, time, wait, in_effect }
  */
 function mtext(text, option) {
-    __add({ type: 'mtext', text: text, option: option || {} });
+    __add({type: 'mtext', text: text, option: option || {}});
 }
 
 /**
@@ -1058,21 +1058,21 @@ function mtext(text, option) {
  * @param {Object} [option] - 同 mtext
  */
 function ptext(text, option) {
-    __add({ type: 'ptext', text: text, option: option || {} });
+    __add({type: 'ptext', text: text, option: option || {}});
 }
 
 /**
  * 清空所有静态文字（对应 clearfix / 场景切换）。
  */
 function clearText() {
-    __add({ type: 'clearText' });
+    __add({type: 'clearText'});
 }
 
 /**
  * 从 call 返回调用点（对应 return），需配合 call 使用。
  */
 function returnCall() {
-    __add({ type: 'return' });
+    __add({type: 'return'});
 }
 
 // ---- v3.0: 菜单按钮 / 键盘控制 / 固定按钮清理 / 批量隐藏角色 ----
@@ -1080,35 +1080,35 @@ function returnCall() {
  * 隐藏控制栏菜单按钮（对应 hidemenubutton）。
  */
 function hidemenubutton() {
-    __add({ type: 'hidemenubutton' });
+    __add({type: 'hidemenubutton'});
 }
 
 /**
  * 显示控制栏菜单按钮（对应 showmenubutton）。
  */
 function showmenubutton() {
-    __add({ type: 'showmenubutton' });
+    __add({type: 'showmenubutton'});
 }
 
 /**
  * 禁用键盘输入（对应 stop_keyconfig）。
  */
 function stopkeyconfig() {
-    __add({ type: 'stopkeyconfig' });
+    __add({type: 'stopkeyconfig'});
 }
 
 /**
  * 启用键盘输入（对应 start_keyconfig）。
  */
 function startkeyconfig() {
-    __add({ type: 'startkeyconfig' });
+    __add({type: 'startkeyconfig'});
 }
 
 /**
  * 清除所有固定按钮（对应 clearfix，fix=true 的 button）。
  */
 function clearfix() {
-    __add({ type: 'clearfix' });
+    __add({type: 'clearfix'});
 }
 
 /**
@@ -1117,5 +1117,5 @@ function clearfix() {
  * @param {boolean} [wait] - 是否阻塞直到完成
  */
 function hideAllCharacters(time, wait) {
-    __add({ type: 'hideAllCharacters', time: time, wait: wait });
+    __add({type: 'hideAllCharacters', time: time, wait: wait});
 }
