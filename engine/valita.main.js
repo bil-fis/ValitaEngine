@@ -129,7 +129,7 @@ try {
 }
 
 // Resource Prefix
-let ResourceConfig = {
+var ResourceConfig = {
     bgPrefix: './data/bgimage/',
     fgPrefix: './data/fgimage/',
     bgmPrefix: './data/sound/bgm/',
@@ -158,13 +158,13 @@ function resolveResourceUrl(url, prefix) {
 // 需按此比例映射到当前窗口。设计分辨率可在 userscripts 中覆盖。
 // Tyrano design resolution (1280x720). Absolute coords in scripts (e.g. glink x/y)
 // are scaled to the current window. Overridable in userscripts.
-let designWidth = 1280;
-let designHeight = 720;
+var designWidth = 1280;
+var designHeight = 720;
 
 // 数据目录前缀（Config.tjs / KeyConfig.js / others 字体等位于此目录）。
 // dataPrefix for the game's data directory (Config.tjs, KeyConfig.js, fonts).
 // 可在 userscripts 中覆盖。 Overridable in userscripts.
-let dataPrefix = './data/';
+var dataPrefix = './data/';  // var 使外部可通过 window.dataPrefix 访问
 
 /**
  * 解析 Tyrano Config.tjs 内容（;key=value 格式）为配置对象。
@@ -404,7 +404,7 @@ let waitingForClick = false; // Flag indicating if engine is waiting for user in
 // 跨文件跳转 / 调用 (Cross-file jump / call)
 // Tyrano 的多文件结构：jump storage="scene1.ks" target="*start" 需要运行时加载外部脚本。
 // 场景目录前缀可在 userscripts 中覆盖（如 './demo/out/data/scenario/'）。
-let scenarioPrefix = './data/scenario/';
+var scenarioPrefix = './data/scenario/';
 // 调用栈：每帧保存 { script, index }，支持跨文件 call/return 嵌套。
 // Call stack: each frame holds { script, index } to support nested cross-file call/return.
 let callStack = [];
