@@ -115,7 +115,7 @@
                     if (typeof doNext === 'function') doNext();
                     break;
                 case 'hidemessage':
-                    if (typeof hideDialogBox === 'function') hideDialogBox();
+                    if (typeof toggleDialogBox === 'function') toggleDialogBox();
                     break;
                 case 'skip':
                     if (typeof gameState !== 'undefined') gameState.skipMode = !gameState.skipMode;
@@ -128,7 +128,7 @@
         var mouseMap = cfg.mouse || {};
         document.addEventListener('contextmenu', function (e) {
             if (mouseMap['right'] === 'hidemessage') {
-                if (typeof hideDialogBox === 'function') hideDialogBox();
+                if (typeof toggleDialogBox === 'function') toggleDialogBox();
             }
             e.preventDefault();
         });
