@@ -2759,7 +2759,6 @@ function isAnyOverlayOpen() {
     }
     if (document.getElementById('history-panel') && document.getElementById('history-panel').style.display !== 'none') return true;
     if (document.querySelector('.title-screen') && visible('.title-screen')) return true;
-    if (document.querySelector('video') && visible('video')) return true;
     if (document.getElementById('mask-overlay') && parseFloat(getComputedStyle(document.getElementById('mask-overlay')).opacity) > 0) return true;
     if (document.querySelector('.qte-overlay')) return true;
     if (document.querySelector('.input-overlay')) return true;
