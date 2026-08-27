@@ -4893,6 +4893,15 @@ function engineMoveChar(name, option) {
         w.style.bottom = option.y;
         w.dataset.customTop = option.y;
     }
+    // 兼容 left/top 参数名（Tyrano chara_move）
+    if (option.left !== undefined) {
+        w.style.left = scaleCoord(option.left, true) + 'px';
+        w.dataset.customLeft = option.left;
+    }
+    if (option.top !== undefined) {
+        w.style.top = scaleCoord(option.top, false) + 'px';
+        w.dataset.customTop = option.top;
+    }
     w.style.opacity = '1';
 
     // 若指定时间则执行缓动移动（left/top + 可选 width/height）
