@@ -27,12 +27,37 @@ export default defineConfig({
   server: {
     port: 3000,
   },
-  resolve: {
-    alias: {
-      'engine/valita.main.js': resolve(__dirname, 'src/engine/valita.main.js'),
-    },
-  },
   plugins: [
+    {
+      name: 'dev-serve',
+      configureServer(server) {
+        // dev 模式下，将 engine/xxx 的请求映射到 src/ 目录
+        server.middlewares.use((req, res, next) => {
+          const url = req.url || '';
+          // engine/valita.main.js → src/engine/valita.main.js
+          if (url.startsWith('/engine/valita.main.js')) {
+            req.url = '/src/engine/valita.main.js';
+          } else if (url.startsWith('/engine/scriptGen.js')) {
+            req.url = '/src/scriptGen.js';
+          } else if (url.startsWith('/plugins/ksConverter.js')) {
+            req.url = '/src/plugins/ksConverter.js';
+          } else if (url.startsWith('/plugins/tyranoCompat.js')) {
+            req.url = '/src/plugins/tyranoCompat.js';
+          } else if (url.startsWith('/engine/css/')) {
+            req.url = url.replace('/engine/css/', '/src/styles/');
+          } else if (url.startsWith('/engine/languages/')) {
+            req.url = url.replace('/engine/languages/', '/src/languages/');
+          } else if (url.startsWith('/engine/font/')) {
+            req.url = url.replace('/engine/font/', '/src/assets/font/');
+          } else if (url.startsWith('/engine/img/')) {
+            req.url = url.replace('/engine/img/', '/src/assets/img/');
+          } else if (url.startsWith('/userscripts/')) {
+            req.url = url; // 保持原路径
+          }
+          next();
+        });
+      },
+    },
     {
       name: 'copy-static',
       closeBundle() {
