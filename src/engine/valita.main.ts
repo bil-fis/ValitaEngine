@@ -5175,7 +5175,7 @@ function playVideo(option, onComplete) {
         videoOverlayEl = document.createElement('video');
         videoOverlayEl.id = 'video-overlay';
         videoOverlayEl.className = 'video-overlay';
-        videoOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:9000;display:none;cursor:pointer;background:#000;object-fit:contain;';
+        videoOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:9000;display:none;cursor:pointer;background:#000;width:100vw;height:100vh;object-fit:cover;';
         document.body.appendChild(videoOverlayEl);
     }
     const v = videoOverlayEl;
@@ -5240,7 +5240,7 @@ function playOGV(url, option, finish) {
         if (!canvas) {
             canvas = document.createElement('canvas');
             canvas.id = 'ogv-canvas';
-            canvas.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;cursor:pointer;';
+            canvas.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;cursor:pointer;width:100vw;height:100vh;object-fit:cover;';
             document.body.appendChild(canvas);
         }
         canvas.style.display = 'block';
