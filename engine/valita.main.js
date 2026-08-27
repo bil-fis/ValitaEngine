@@ -1276,13 +1276,14 @@ let keyboardEnabled = true;
 let fixedButtons = [];
 
 function hideMenuButton() {
-    const bar = document.querySelector('.control-bar');
-    if (bar) bar.style.display = 'none';
+    // 只隐藏设置按钮，不隐藏整个控制栏
+    const btn = document.querySelector('.control-bar [data-id="settings"]');
+    if (btn) btn.style.display = 'none';
 }
 
 function showMenuButton() {
-    const bar = document.querySelector('.control-bar');
-    if (bar) bar.style.display = '';
+    const btn = document.querySelector('.control-bar [data-id="settings"]');
+    if (btn) btn.style.display = '';
 }
 
 function stopKeyconfig() {
@@ -2316,10 +2317,12 @@ function executeInstruction(ins) {
             // 跳转到指定标签；ins.file 存在时为跨文件跳转（加载外部场景并替换脚本）
             // Jump to a label; cross-file jump when ins.file is present (load external scenario).
             if (ins.file) {
+                // 跨文件跳转前显示遮罩，加载完成后淡出
+                if (typeof showMask === 'function') showMask('#000000', 0);
                 loadExternalScenario(ins.file).then(newInstrs => {
                     script = newInstrs;
-                    // 跨文件跳转时停止当前 BGM
                     if (typeof stopBgm === 'function') stopBgm();
+                    if (typeof hideMask === 'function') hideMask(800);
                     const label = cleanLabelName(ins.label);
                     const ti = script.findIndex(item => item.type === 'label' && item.name === label);
                     if (ti !== -1) {
@@ -5055,6 +5058,7 @@ function playVideo(option, onComplete) {
     v.controls = false;
     v.muted = option.muted ? true : (!!gameState.isMuted);
     v.style.display = 'block';
+    v.style.pointerEvents = 'auto';
     // 静音回退：自动播放被拦截时先静音播放，用户交互后恢复音量
     // Muted fallback: if autoplay is blocked, play muted then restore after gesture.
     safePlay(v, true);
@@ -5071,6 +5075,7 @@ function engineStopVideo() {
     if (videoOverlayEl) {
         videoOverlayEl.pause();
         videoOverlayEl.style.display = 'none';
+        videoOverlayEl.style.pointerEvents = 'none';
         videoOverlayEl.onended = null;
         videoOverlayEl.onerror = null;
         videoOverlayEl.onclick = null;
