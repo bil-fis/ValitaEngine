@@ -4,9 +4,12 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 Menu.setApplicationMenu(null)
 
 function createWindow() {
+    var width = 1280
+    var height = 720
+    
     const win = new BrowserWindow({
-        width: 1280,
-        height: 720,
+        width: width,
+        height: height,
         webPreferences: {
             nodeIntegration: true
         },
