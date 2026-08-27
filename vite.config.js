@@ -12,7 +12,7 @@ export default defineConfig({
     emptyOutDir: true,
     lib: {
       entry: {
-        'engine/valita.main': resolve(__dirname, 'src/engine/valita.main.js'),
+        'engine/valita.main': resolve(__dirname, 'src/engine/valita.main.ts'),
       },
       formats: ['iife'],
       name: 'ValitaEngine',
@@ -36,7 +36,7 @@ export default defineConfig({
           const url = req.url || '';
           // engine/valita.main.js → src/engine/valita.main.js
           if (url.startsWith('/engine/valita.main.js')) {
-            req.url = '/src/engine/valita.main.js';
+            req.url = '/src/engine/valita.main.ts';
           } else if (url.startsWith('/engine/scriptGen.js')) {
             req.url = '/src/scriptGen.js';
           } else if (url.startsWith('/plugins/ksConverter.js')) {
