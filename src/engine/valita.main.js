@@ -3601,31 +3601,42 @@ function showCharacter(name, option) {
     } else {
         const charImg = charWrapper.querySelector('.character-img');
         const newSrc = resolveResourceUrl(imgUrl, fgPrefix);
-        // Tyrano 双缓冲：克隆 + 交叉淡入淡出
+        // Tyrano 双缓冲：先预加载新图，再交叉淡入淡出
         if (wasShown && (option.cross || option.time > 0)) {
             const time = option.time || 300;
-            const clone = charWrapper.cloneNode(true);
-            clone.querySelector('.character-img').src = newSrc;
-            clone.style.opacity = '0';
-            clone.style.transition = 'opacity ' + time + 'ms ease';
-            charWrapper.parentElement.appendChild(clone);
-            void clone.offsetWidth;
-            // 旧元素去掉 id，克隆保留 id，旧淡出新淡入
-            charWrapper.removeAttribute('id');
-            charWrapper.style.transition = 'opacity ' + time + 'ms ease';
-            charWrapper.style.opacity = '0';
-            clone.style.opacity = '1';
-            return new Promise(function (resolve) {
+            var resolvePromise;
+            var promise = new Promise(function (r) { resolvePromise = r; });
+            // 预加载新图，加载完成后才启动动画
+            var preloadImg = new Image();
+            preloadImg.onload = function () {
+                doCrossfade(newSrc);
+            };
+            preloadImg.onerror = function () {
+                doCrossfade(newSrc);
+            };
+            preloadImg.src = newSrc;
+            function doCrossfade(src) {
+                const clone = charWrapper.cloneNode(true);
+                clone.querySelector('.character-img').src = src;
+                clone.style.opacity = '0';
+                clone.style.transition = 'opacity ' + time + 'ms ease';
+                charWrapper.parentElement.appendChild(clone);
+                void clone.offsetWidth;
+                charWrapper.removeAttribute('id');
+                charWrapper.style.transition = 'opacity ' + time + 'ms ease';
+                charWrapper.style.opacity = '0';
+                clone.style.opacity = '1';
                 var done = false;
                 var onEnd = function () {
                     if (done) return; done = true;
                     if (charWrapper.parentElement) charWrapper.remove();
                     clone.style.transition = '';
-                    resolve();
+                    resolvePromise();
                 };
                 clone.addEventListener('transitionend', onEnd, { once: true });
                 setTimeout(function () { onEnd(); }, time + 200);
-            });
+            }
+            return promise;
         }
         if (option.cross || option.time > 0) {
             fadeSwapElement(charImg, newSrc, option.time || 300);
