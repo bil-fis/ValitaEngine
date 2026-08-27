@@ -1175,6 +1175,21 @@ function createContent() {
         doNext();
     });
 
+    // Ctrl 键按住快进，松开停止
+    let ctrlSkipActive = false;
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Control' && !e.repeat && !ctrlSkipActive) {
+            ctrlSkipActive = true;
+            if (!gameState.skipMode) toggleSkipMode();
+        }
+    });
+    document.addEventListener('keyup', function (e) {
+        if (e.key === 'Control' && ctrlSkipActive) {
+            ctrlSkipActive = false;
+            if (gameState.skipMode) toggleSkipMode();
+        }
+    });
+
     // Handle window resize. The scene is rendered directly at the window size
     // (no ratio scaling), so we just keep the effect canvas matched to the window
     // and re-apply any camera / background transforms for consistency.
