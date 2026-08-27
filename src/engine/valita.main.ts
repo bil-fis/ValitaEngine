@@ -399,7 +399,9 @@ function scaleCoord(v, horizontal) {
     if (v === undefined || v === null) return 0;
     const n = parseFloat(v);
     if (isNaN(n)) return 0;
-    const base = horizontal ? window.innerWidth : window.innerHeight;
+    // 使用 .world 容器尺寸（游戏实际区域），而非 window
+    var world = document.querySelector('.world');
+    const base = horizontal ? (world ? world.clientWidth : window.innerWidth) : (world ? world.clientHeight : window.innerHeight);
     const design = horizontal ? designWidth : designHeight;
     if (!design) return n;
     return n * (base / design);
@@ -1691,7 +1693,13 @@ function createGlinkButton(ins) {
     const enterUrl = o.enterimg ? resolveFolderUrl(o.enterimg, 'image') : '';
 
     btn.style.position = 'absolute';
-    btn.style.left = scaleCoord(o.x, true) + 'px';
+    // Tyrano x="auto" 自动居中
+    if (o.x === 'auto') {
+        btn.style.left = '50%';
+        btn.style.transform = 'translateX(-50%)';
+    } else {
+        btn.style.left = scaleCoord(o.x, true) + 'px';
+    }
     btn.style.top = scaleCoord(o.y, false) + 'px';
     btn.style.cursor = 'pointer';
     btn.style.zIndex = '400';
