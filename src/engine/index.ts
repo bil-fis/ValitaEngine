@@ -1,6 +1,3 @@
 // Valita Engine — 模块化入口
-// 导入三个拆分的引擎模块，Vite 构建时合并为单个 IIFE
-
-import './engine-core';
-import './engine-exec';
-import './engine-render';
+// 当前为单文件模式，后续逐步拆分
+import './valita.main';

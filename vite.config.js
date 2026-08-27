@@ -12,7 +12,7 @@ export default defineConfig({
     emptyOutDir: true,
     lib: {
       entry: {
-        'engine/valita.main': resolve(__dirname, 'src/engine/valita.main.ts'),
+        'engine/valita.main': resolve(__dirname, 'src/engine/index.ts'),
       },
       formats: ['iife'],
       name: 'ValitaEngine',
@@ -36,7 +36,7 @@ export default defineConfig({
           const url = req.url || '';
           // engine/valita.main.js → src/engine/valita.main.js
           if (url.startsWith('/engine/valita.main.js')) {
-            req.url = '/src/engine/valita.main.ts';
+            req.url = '/src/engine/index.ts';
           } else if (url.startsWith('/engine/scriptGen.js')) {
             req.url = '/src/scriptGen.js';
           } else if (url.startsWith('/plugins/ksConverter.js')) {
@@ -86,7 +86,17 @@ export default defineConfig({
           const dir = resolve(__dirname, dest).replace(/[\\/][^\\/]+$/, '');
           if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
           if (existsSync(resolve(__dirname, src))) {
-            copyFileSync(resolve(__dirname, src), resolve(__dirname, dest));
+            if (src === 'index.html') {
+              // 构建产物中将 TS 模块引用替换为编译后的 JS
+              let html = require('fs').readFileSync(resolve(__dirname, src), 'utf8');
+              html = html.replace(
+                '<script type="module" src="/src/engine/index.ts"></script>',
+                '<script src="engine/valita.main.js"></script>'
+              );
+              require('fs').writeFileSync(resolve(__dirname, dest), html, 'utf8');
+            } else {
+              copyFileSync(resolve(__dirname, src), resolve(__dirname, dest));
+            }
           }
         });
       },
