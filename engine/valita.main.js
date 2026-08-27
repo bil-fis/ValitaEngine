@@ -3139,8 +3139,7 @@ function playBgMovie(url, options) {
     video.style.width = '100%';
     video.style.height = '100%';
     video.style.objectFit = 'cover';
-    video.style.zIndex = '5';
-    video.style.pointerEvents = 'none';  // 点击穿透，不阻挡对话推进
+    video.style.zIndex = '0';  // 在背景图下方，不阻挡点击
     video.style.transition = 'opacity ' + (options.time || 0) + 'ms ease';
     video.style.opacity = '0';
     const chars = document.querySelector('.characters');
