@@ -1,7 +1,7 @@
 (async function () {
     // 资源路径前缀（按资源类型）
     // Resource path prefixes (per resource type)
-    ResourceConfig = {
+    window.ResourceConfig = {
         bgPrefix: './demo/out/data/bgimage/',
         fgPrefix: './demo/out/data/fgimage/',
         bgmPrefix: './demo/out/data/bgm/',
@@ -12,13 +12,13 @@
     };
 
     // 数据目录前缀（Config.tjs / KeyConfig.js / 字体等）
-    dataPrefix = './demo/out/data/';
+    window.dataPrefix = './demo/out/data/';
 
     // 跨文件场景目录前缀
-    scenarioPrefix = 'demo/out/data/scenario/';
+    window.scenarioPrefix = 'demo/out/data/scenario/';
 
     // 主题插件 HTML 模板路径
-    var themeHtmlPath = 'demo/out/data/others/plugin/theme_kopanda_16/html/';
+    var themeHtmlPath = window.dataPrefix + 'others/plugin/theme_kopanda_16/html/';
 
     // 1. 加载 Tyrano 配置
     await loadTyranoConfig();

@@ -538,6 +538,14 @@ function loadPage(name, url, options) {
         }
         container.innerHTML = rendered;
 
+        // 修正 HTML 模板中的相对路径（data/ → demo/out/data/）
+        container.querySelectorAll('img[src]').forEach(function (img) {
+            var src = img.getAttribute('src');
+            if (src && src.indexOf('data/') === 0) {
+                img.setAttribute('src', 'demo/out/' + src);
+            }
+        });
+
         ctx.container = container;
         ctx.onEnter = function () { container.style.display = 'block'; };
         ctx.onLeave = function () { container.style.display = 'none'; };
@@ -2135,7 +2143,7 @@ function executeInstruction(ins) {
                     script = newInstrs;
                     currentInstruction = script.findIndex(item => item.type === 'label' && item.name === targetLabel);
                     if (currentInstruction === -1) {
-                        console.warn('call: label not found in external file:', ins.file, targetLabel);
+                        if (targetLabel) console.warn('call: label not found in external file:', ins.file, targetLabel);
                         currentInstruction = 0;
                     } else {
                         currentInstruction++;
@@ -2261,7 +2269,7 @@ function executeInstruction(ins) {
                     if (ti !== -1) {
                         currentInstruction = ti + 1;
                     } else {
-                        console.error('Label not found in external file:', ins.file, label);
+                        if (label) console.error('Label not found in external file:', ins.file, label);
                         currentInstruction = 0;
                     }
                     executeNext();
