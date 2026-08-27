@@ -554,7 +554,7 @@ function loadPage(name, url, options) {
         console.log('loadPage: loaded', name, url);
     });
 
-    goScript(name);
+    // 不自动切换，由调用方显式 goScript(name) 切换
 }
 
 /**
