@@ -851,6 +851,8 @@ function showSayLine(name, text, voiceUrl) {
 
     // Set up dialogue display
     updateNameTag(name);
+    // 角色说话弹动
+    if (name && window.__charaTalkAnim !== 'none') charaTalkAnim(name);
     fullMessage = text;
     messageBox.textContent = '';
     nextIndicator.style.opacity = '0';
@@ -3788,15 +3790,74 @@ function setCharacterCostume(name, costume) {
 }
 
 /**
- * Hides a character
- * @param {string} name - Character name identifier
+ * 隐藏角色（淡出 + 重新排列剩余角色）
  */
 function hideCharacter(name) {
     const charId = 'char-' + name.replace(/\s+/g, '_');
     const charWrapper = document.getElementById(charId);
-    if (charWrapper) {
-        charWrapper.style.opacity = '0';
-    }
+    if (!charWrapper) return;
+    // 淡出动画
+    charWrapper.style.transition = 'opacity 0.6s ease';
+    charWrapper.style.opacity = '0';
+    setTimeout(function () {
+        if (charWrapper.parentElement) charWrapper.remove();
+        // 重新排列剩余角色
+        repositionCharacters();
+    }, 600);
+}
+
+/**
+ * 重新排列所有可见角色（chara_pos_mode 自动居中）
+ */
+function repositionCharacters() {
+    var chars = document.querySelectorAll('.characters .character');
+    var cnt = chars.length;
+    if (cnt === 0) return;
+    var scWidth = designWidth || 1280;
+    var base = Math.floor(scWidth / (cnt + 1));
+    var pos = base;
+    chars.forEach(function (c) {
+        var cw = c.offsetWidth || 200;
+        var left = pos - Math.floor(cw / 2);
+        c.style.transition = 'left 0.6s ease';
+        c.style.left = scaleCoord(left, true) + 'px';
+        c.style.right = 'auto';
+        c.style.transform = 'none';
+        c.dataset.initialPosition = 'auto';
+        pos += base;
+    });
+}
+
+/**
+ * 角色说话弹动动画（Tyrano chara_ptext）
+ */
+function charaTalkAnim(name) {
+    var charId = 'char-' + name.replace(/\s+/g, '_');
+    var el = document.getElementById(charId);
+    if (!el) return;
+    var talkVal = (window.__charaTalkAnimValue) || 30;
+    var talkTime = (window.__charaTalkAnimTime) || 230;
+    var curTop = parseFloat(getComputedStyle(el).top) || 0;
+    // 向上弹
+    el.style.transition = 'top ' + talkTime + 'ms ease-out';
+    el.style.top = (curTop - talkVal) + 'px';
+    setTimeout(function () {
+        // 回落
+        el.style.top = curTop + 'px';
+    }, talkTime);
+}
+
+/**
+ * 全局角色动画配置（Tyrano chara_config）
+ */
+function applyCharaConfig(pm) {
+    if (pm.time !== undefined) window.__charaTime = parseInt(pm.time);
+    if (pm.effect !== undefined) window.__charaEffect = pm.effect;
+    if (pm.pos_change_time !== undefined) window.__charaPosChangeTime = parseInt(pm.pos_change_time);
+    if (pm.anim !== undefined) window.__charaAnim = pm.anim;
+    if (pm.talk_anim !== undefined) window.__charaTalkAnim = pm.talk_anim;
+    if (pm.talk_anim_time !== undefined) window.__charaTalkAnimTime = parseInt(pm.talk_anim_time);
+    if (pm.talk_anim_value !== undefined) window.__charaTalkAnimValue = parseInt(pm.talk_anim_value);
 }
 
 /**

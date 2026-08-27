@@ -756,9 +756,10 @@
             // 无直接 API：隐藏该角色作为等效清理
             return [Instruction('hideCharacter', {name: pm.name, option: {}})];
         },
-        chara_config: function () {
-            return [];
-        },           // 引擎配置，忽略 / engine config, ignore
+        chara_config: function (pm) {
+            var code = 'if(typeof applyCharaConfig==="function")applyCharaConfig(' + JSON.stringify(pm) + ');';
+            return [Instruction('eval', {code: code})];
+        },
         chara_ptext: function (pm, ctx) {
             // 设定后续台词说话人 / set the speaker for subsequent lines
             if (pm.name) {
