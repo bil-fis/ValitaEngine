@@ -3632,29 +3632,49 @@ function showCharacter(name, option) {
     charWrapper.dataset.currentExpression = statusName || '';
     charWrapper.dataset.currentPosition = position;
 
-    // Set positioning
+    // Set positioning — Tyrano chara_pos_mode 自动居中
     // 若角色已在屏（chara_mod 换图）且未显式指定位置，保持当前位置不重置。
-    // Keep current position when already shown (chara_mod) without explicit position.
     if (wasShown && !option.position && option.left === undefined && option.top === undefined) {
-        // 保持当前位置，跳过位置重置 / keep current position
-    } else if (position === 'left') {
+        // 保持当前位置
+    } else if (option.position === 'left') {
         charWrapper.style.left = '10%';
         charWrapper.style.right = 'auto';
         charWrapper.style.transform = 'none';
         charWrapper.dataset.initialPosition = 'left';
-        charWrapper.dataset.initialLeft = '10%';
-    } else if (position === 'center') {
-        charWrapper.style.left = '50%';
-        charWrapper.style.transform = 'translateX(-50%)';
-        charWrapper.style.right = 'auto';
-        charWrapper.dataset.initialPosition = 'center';
-        charWrapper.dataset.initialLeft = '50%';
-    } else if (position === 'right') {
+    } else if (option.position === 'right') {
         charWrapper.style.right = '10%';
         charWrapper.style.left = 'auto';
         charWrapper.style.transform = 'none';
         charWrapper.dataset.initialPosition = 'right';
-        charWrapper.dataset.initialRight = '10%';
+    } else if (option.left !== undefined || option.top !== undefined) {
+        // 显式坐标，不自动居中
+    } else {
+        // Tyrano chara_pos_mode：自动居中排列
+        var allChars = charactersDiv.querySelectorAll('.character');
+        var charaCnt = allChars.length + (wasShown ? 0 : 1); // 算上自己
+        var scWidth = designWidth || 1280;
+        var base = Math.floor(scWidth / (charaCnt + 1));
+        var charaWidth = charWrapper.offsetWidth || 200;
+        // 已有角色重新排列
+        var pos = base;
+        allChars.forEach(function (c) {
+            if (c !== charWrapper) {
+                var cw = c.offsetWidth || 200;
+                var left = pos - Math.floor(cw / 2);
+                c.style.transition = 'left 0.6s ease';
+                c.style.left = scaleCoord(left, true) + 'px';
+                c.style.right = 'auto';
+                c.style.transform = 'none';
+                c.dataset.initialPosition = 'auto';
+                pos += base;
+            }
+        });
+        // 新角色放在最后
+        var myLeft = pos - Math.floor(charaWidth / 2);
+        charWrapper.style.left = scaleCoord(myLeft, true) + 'px';
+        charWrapper.style.right = 'auto';
+        charWrapper.style.transform = 'none';
+        charWrapper.dataset.initialPosition = 'auto';
     }
 
     charWrapper.style.opacity = '1';
@@ -4847,6 +4867,7 @@ function applyCharTransform(wrapper) {
     if (pos === 'center' && !wrapper.dataset.customLeft) {
         transformStr += 'translateX(-50%) ';
     }
+    // auto：不额外处理（位置由 chara_pos_mode 计算）
     // 4.1 反射（水平翻转）：在 scale 前插入 scaleX(-1)
     const reflect = wrapper.dataset.reflect;
     transformStr += 'scale(' + scale + ')';
