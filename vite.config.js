@@ -80,6 +80,7 @@ export default defineConfig({
           ['src/assets/img/controls/load.png', 'dist/engine/img/controls/load.png'],
           ['src/assets/img/controls/quit.png', 'dist/engine/img/controls/quit.png'],
           ['src/languages/zh-CN.js', 'dist/engine/languages/zh-CN.js'],
+          ['src/styles/valita.main.css', 'dist/engine/css/valita.main.css'],
         ];
         files.forEach(([src, dest]) => {
           const dir = resolve(__dirname, dest).replace(/[\\/][^\\/]+$/, '');

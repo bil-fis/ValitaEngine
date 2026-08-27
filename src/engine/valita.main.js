@@ -1,5 +1,3 @@
-import '../styles/main.css';
-
 /**
  * Valita Gal-game Engine
  * Version 0.0.1 alpha
