@@ -5185,6 +5185,13 @@ function playVideo(option, onComplete) {
     };
     v.onended = finish;
     v.onerror = function () {
+        // OGV 格式回退：尝试用 OGVPlayer 解码
+        var url = option.url || '';
+        if (/\.ogv$/i.test(url) && typeof window.OGVPlayer === 'function') {
+            console.log('Trying OGVPlayer for:', url);
+            playOGV(url, option, finish);
+            return;
+        }
         console.warn('Video failed to load, closing overlay');
         finish();
     };
@@ -5220,6 +5227,58 @@ function engineStopVideo() {
         videoOverlayEl.onended = null;
         videoOverlayEl.onerror = null;
         videoOverlayEl.onclick = null;
+    }
+    // 清理 OGV canvas
+    var ogvCanvas = document.getElementById('ogv-canvas');
+    if (ogvCanvas) { ogvCanvas.style.display = 'none'; }
+}
+
+/**
+ * 使用 OGVPlayer 播放 OGV 视频（Chrome/Edge 不支持原生 OGV）
+ */
+function playOGV(url, option, finish) {
+    try {
+        var player = new window.OGVPlayer();
+        var canvas = document.getElementById('ogv-canvas');
+        if (!canvas) {
+            canvas = document.createElement('canvas');
+            canvas.id = 'ogv-canvas';
+            canvas.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;object-fit:contain;';
+            document.body.appendChild(canvas);
+        }
+        canvas.style.display = 'block';
+        player.src = resolveResourceUrl(url, ResourceConfig.videoPrefix);
+        player.addEventListener('ended', function () {
+            canvas.style.display = 'none';
+            finish();
+        });
+        player.addEventListener('error', function () {
+            canvas.style.display = 'none';
+            finish();
+        });
+        // 点击跳过
+        canvas.onclick = function () {
+            if (option.skip !== false) {
+                player.pause();
+                canvas.style.display = 'none';
+                finish();
+            }
+        };
+        // 渲染到 canvas
+        var renderFrame = function () {
+            if (canvas.style.display === 'none') return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            var ctx = canvas.getContext('2d');
+            if (player.currentFrame) {
+                ctx.drawImage(player.currentFrame, 0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(renderFrame);
+        };
+        renderFrame();
+    } catch (e) {
+        console.warn('OGVPlayer failed:', e);
+        finish();
     }
 }
 
