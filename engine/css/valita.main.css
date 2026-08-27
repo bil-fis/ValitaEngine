@@ -557,7 +557,7 @@ img {
     border: 1px solid rgba(255, 255, 255, 0.15);
     border-bottom: none; /* Blend with screen edge */
     box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
-    z-index: 15;
+    z-index: 20;
     pointer-events: auto;
 }
 
@@ -611,7 +611,7 @@ img {
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: 1000;
+    z-index: 300;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -747,7 +747,7 @@ button:focus {
     left: 50%;
     bottom: 22%;
     transform: translateX(-50%);
-    z-index: 900;
+    z-index: 700;
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -884,7 +884,7 @@ button:focus {
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: 500;
+    z-index: 600;
     pointer-events: none;
     display: none;
 }
@@ -897,7 +897,7 @@ button:focus {
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: 500;
+    z-index: 600;
     pointer-events: none;
     display: none;
 }
@@ -919,7 +919,7 @@ button:focus {
     height: 100%;
     object-fit: contain;
     background: #000;
-    z-index: 600;
+    z-index: 9000;
     display: none;
 }
 
@@ -933,7 +933,7 @@ button:focus {
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: 1100;
+    z-index: 700;
     display: none;
     align-items: center;
     justify-content: center;
@@ -1095,7 +1095,7 @@ button:focus:not(:focus-visible) {
     position: fixed;
     top: 16px;
     right: 16px;
-    z-index: 650;
+    z-index: 700;
     background: rgba(0, 0, 0, 0.6);
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.4);
@@ -1236,7 +1236,7 @@ button:focus:not(:focus-visible) {
 .static-text {
     position: absolute;
     pointer-events: none;
-    z-index: 410;
+    z-index: 300;
     line-height: 1.5;
 }
 

@@ -572,7 +572,7 @@ function loadPage(name, url, options) {
         const ctx = scriptContexts[name];
         const container = document.createElement('div');
         container.id = 'page-' + name;
-        container.style.cssText = 'position:fixed;inset:0;z-index:1000;display:none;overflow:auto;';
+        container.style.cssText = 'position:fixed;inset:0;z-index:800;display:none;overflow:auto;';
         document.body.appendChild(container);
 
         // 渲染模板数据（JsRender 模板）
@@ -1221,7 +1221,7 @@ function showStaticText(text, option) {
     if (!layer) {
         layer = document.createElement('div');
         layer.id = 'text-layer';
-        layer.style.cssText = 'position:absolute;inset:0;z-index:400;pointer-events:none;';
+        layer.style.cssText = 'position:absolute;inset:0;z-index:200;pointer-events:none;';
         const world = document.querySelector('.world') || document.body;
         world.appendChild(layer);
     }
@@ -1530,7 +1530,7 @@ function createButton(ins) {
     if (o.width) btn.style.width = scaleCoord(o.width, true) + 'px';
     if (o.height) btn.style.height = scaleCoord(o.height, false) + 'px';
     btn.style.cursor = 'pointer';
-    btn.style.zIndex = '600';
+    btn.style.zIndex = '400';
 
     // hover 切换 / hover swap
     if (enterUrl) {
@@ -1651,7 +1651,7 @@ function createGlinkButton(ins) {
     btn.style.left = scaleCoord(o.x, true) + 'px';
     btn.style.top = scaleCoord(o.y, false) + 'px';
     btn.style.cursor = 'pointer';
-    btn.style.zIndex = '600';
+    btn.style.zIndex = '400';
 
     // 背景图 / background image
     if (baseUrl) {
@@ -1716,7 +1716,7 @@ function getOrCreateLayer(id) {
     if (!layer) {
         layer = document.createElement('div');
         layer.id = id;
-        layer.style.cssText = 'position:absolute;inset:0;z-index:800;pointer-events:none;';
+        layer.style.cssText = 'position:absolute;inset:0;z-index:600;pointer-events:none;';
         const parent = document.querySelector('.content-div') || document.body;
         parent.appendChild(layer);
     }
@@ -1733,7 +1733,7 @@ function getOrCreateImageLayer(layer) {
     if (!el) {
         el = document.createElement('div');
         el.id = id;
-        el.style.cssText = 'position:absolute;inset:0;z-index:200;pointer-events:none;';
+        el.style.cssText = 'position:absolute;inset:0;z-index:100;pointer-events:none;';
         const parent = document.querySelector('.content-div') || document.body;
         parent.appendChild(el);
     }
@@ -1823,7 +1823,7 @@ function startQTE(ins) {
     const o = ins.options || {};
     const overlay = document.createElement('div');
     overlay.className = 'qte-overlay';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.01);';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.01);';
 
     const target = document.createElement('div');
     target.className = 'qte-target';
@@ -1861,7 +1861,7 @@ function showInputModal(ins) {
     const o = ins.options || {};
     const overlay = document.createElement('div');
     overlay.className = 'input-overlay';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4);';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4);';
 
     const box = document.createElement('div');
     box.style.cssText = 'background:#fff;padding:24px;border-radius:12px;min-width:300px;text-align:center;';
@@ -1914,7 +1914,7 @@ function openCGGallery() {
     const list = (typeof cgList !== 'undefined') ? cgList : [];
     const overlay = document.createElement('div');
     overlay.className = 'cg-gallery';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9997;background:rgba(0,0,0,0.9);overflow:auto;padding:24px;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.9);overflow:auto;padding:24px;';
 
     const title = document.createElement('div');
     title.textContent = 'CG 鉴赏';
@@ -1967,7 +1967,7 @@ function startCGSlideshow(images) {
     if (!images || !images.length) return;
     const overlay = document.createElement('div');
     overlay.className = 'cg-slideshow';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.95);display:flex;align-items:center;justify-content:center;cursor:pointer;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.95);display:flex;align-items:center;justify-content:center;cursor:pointer;';
 
     const img = document.createElement('img');
     img.style.cssText = 'max-width:90%;max-height:90%;user-select:none;';
@@ -3093,7 +3093,7 @@ function showMask(color = '#000000', time = 1000, effect = 'fadeIn') {
     if (!mask) {
         mask = document.createElement('div');
         mask.id = 'mask-overlay';
-        mask.style.cssText = 'position:fixed;inset:0;z-index:700;opacity:0;pointer-events:none;';
+        mask.style.cssText = 'position:fixed;inset:0;z-index:500;opacity:0;pointer-events:none;';
         document.body.appendChild(mask);
     }
     mask.style.backgroundColor = color;
@@ -3139,7 +3139,7 @@ function playBgMovie(url, options) {
     video.style.width = '100%';
     video.style.height = '100%';
     video.style.objectFit = 'cover';
-    video.style.zIndex = '0';  // 在背景图下方，不阻挡点击
+    video.style.zIndex = '3';  // 背景上面、角色下面
     video.style.transition = 'opacity ' + (options.time || 0) + 'ms ease';
     video.style.opacity = '0';
     const chars = document.querySelector('.characters');
@@ -5034,7 +5034,7 @@ function playVideo(option, onComplete) {
         videoOverlayEl = document.createElement('video');
         videoOverlayEl.id = 'video-overlay';
         videoOverlayEl.className = 'video-overlay';
-        videoOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;cursor:pointer;background:#000;object-fit:contain;';
+        videoOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:9000;display:none;cursor:pointer;background:#000;object-fit:contain;';
         document.body.appendChild(videoOverlayEl);
     }
     const v = videoOverlayEl;
