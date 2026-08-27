@@ -100,8 +100,18 @@ function safePlay(el, mutedFallback) {
 
 // Plugin List
 let pluginList = [
-    {name: 'ksConverter', path: 'plugins/ksConverter.js'}
+    {name: 'ksConverter', path: 'plugins/ksConverter.js'},
+    {name: 'tyranoCompat', path: 'plugins/tyranoCompat.js'}
 ];
+
+// 插件指令处理器注册表：插件可调用 registerInstructionHandler(type, fn) 注册自定义指令。
+// Plugin instruction handler registry: plugins call registerInstructionHandler(type, fn).
+let pluginHandlers = {};
+function registerInstructionHandler(type, handler) {
+    if (typeof handler === 'function') {
+        pluginHandlers[type] = handler;
+    }
+}
 
 // Tyrano Compatible Variables
 sf = {}
@@ -1745,6 +1755,14 @@ function executeInstruction(ins) {
     // Resolve &expr dynamic refs ({ __dyn }) before dispatch.
     ins = resolveDynamic(ins);
     console.log('Executing instruction:', ins);
+
+    // 插件注册的自定义指令处理器优先于内置 switch。
+    // Plugin-registered custom instruction handlers take priority.
+    if (pluginHandlers[ins.type]) {
+        pluginHandlers[ins.type](ins);
+        return;
+    }
+
     switch (ins.type) {
         case 'say':
             // Display dialogue line
