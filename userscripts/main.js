@@ -21,8 +21,13 @@
     var themeHtmlPath = window.dataPrefix + 'others/plugin/theme_kopanda_16/html/';
 
     // 1. 加载 Tyrano 配置
-    await loadTyranoConfig();
+    var cfg = await loadTyranoConfig();
     await loadTyranoKeyConfig();
+
+    // 1b. 应用 Tyrano 字体
+    if (cfg.userFace) {
+        setCustomFont(cfg.userFace, dataPrefix + 'others/' + cfg.userFace + '.ttf');
+    }
 
     // 2. 预加载系统 HTML 页面（存档/读档/菜单/回溯）
     loadPage('save', themeHtmlPath + 'save.html');

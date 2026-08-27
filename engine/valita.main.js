@@ -220,6 +220,53 @@ function loadFont(family, url) {
 }
 
 /**
+ * 设置自定义字体并应用到所有现有及未来的文字元素。
+ * 生成唯一 class 名，注入 @font-face + !important 样式，用 MutationObserver 自动覆盖新元素。
+ * Sets a custom font and applies it to all existing and future text elements.
+ * @param {string} family - 字体族名
+ * @param {string} url - 字体文件 URL
+ * @returns {string} 生成的 class 名
+ */
+function setCustomFont(family, url) {
+    if (!family) return '';
+    // 生成唯一 class 名
+    var className = 'cfnt_' + Math.random().toString(36).slice(2, 10);
+
+    // 注入 @font-face + !important 样式
+    var style = document.createElement('style');
+    style.textContent =
+        (url ? "@font-face { font-family: '" + family + "'; src: url('" + url + "') format('truetype'); }\n" : '') +
+        '.' + className + ' { font-family: "' + family + '" !important; }\n' +
+        '.' + className + ' * { font-family: "' + family + '" !important; }';
+    document.head.appendChild(style);
+
+    // 给所有现有文字元素加 class
+    var textSel = '.message, .name-tag, .static-text, .glink-button, .dialog-box, .title-screen, .title-menu, ' +
+        '.settings-panel, .history-panel, .history-entry, .choice-btn, button, input, textarea, ' +
+        '.control-bar, .qte-overlay';
+    document.querySelectorAll(textSel).forEach(function (el) {
+        el.classList.add(className);
+    });
+    document.body.classList.add(className);
+
+    // MutationObserver：自动给新元素加 class
+    var observer = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+            m.addedNodes.forEach(function (node) {
+                if (node.nodeType === 1) {
+                    if (node.matches && node.matches(textSel)) node.classList.add(className);
+                    if (node.querySelectorAll) node.querySelectorAll(textSel).forEach(function (c) { c.classList.add(className); });
+                }
+            });
+        });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    console.log('setCustomFont:', family, 'class:', className);
+    return className;
+}
+
+/**
  * 加载并应用 Tyrano Config.tjs（设计分辨率、默认字号、默认字体等）。
  * Loads and applies Tyrano Config.tjs (resolution, font size, default font, etc.).
  * @param {string} url - Config.tjs 的 URL（可选，默认 dataPrefix + 'system/Config.tjs'）
@@ -1089,10 +1136,7 @@ function createContent() {
         // A click while skipping cancels skip mode (does not advance)
         if (gameState.skipMode) {
             gameState.skipMode = false;
-            if (skipTimer) {
-                clearTimeout(skipTimer);
-                skipTimer = null;
-            }
+            if (skipTimer) { clearTimeout(skipTimer); skipTimer = null; }
             return;
         }
         if (gameState.isTitle) return;
@@ -1101,6 +1145,10 @@ function createContent() {
         if (e.target.closest('.title-screen')) return;
         if (e.target.closest('#history-panel')) return;
         if (e.target.closest('.choice-container')) return;
+        // 标题/菜单画面：有可见 glink 按钮时不推进（按钮自带点击处理）
+        if (e.target.closest('#ui-layer')) return;
+        if (e.target.closest('#fix-layer')) return;
+        if (document.querySelector('.glink-button') && getComputedStyle(document.querySelector('.glink-button').parentElement).display !== 'none') return;
         doNext();
     });
 
@@ -1991,8 +2039,9 @@ function executeInstruction(ins) {
         }
 
         case 'clearText':
-            // 清空所有静态文字
+            // 清空所有静态文字 + UI 按钮
             clearStaticText();
+            clearUiButtons();
             currentInstruction++;
             executeNext();
             break;
@@ -2666,6 +2715,7 @@ function isAnyOverlayOpen() {
         return true;
     };
     if (document.querySelector('.settings-panel') && visible('.settings-panel')) return true;
+    if (document.querySelector('#video-overlay') && visible('#video-overlay')) return true;
     // 自定义 HUD（hud-layer）：仅在显式 block=true 时阻断对话，否则允许继续下一句
     // Custom HUD (hud-layer): only blocks dialogue when block=true is set, otherwise advancing is allowed
     {
@@ -4963,8 +5013,7 @@ function playVideo(option, onComplete) {
         videoOverlayEl = document.createElement('video');
         videoOverlayEl.id = 'video-overlay';
         videoOverlayEl.className = 'video-overlay';
-        videoOverlayEl.style.display = 'none';
-        videoOverlayEl.style.cursor = 'pointer';
+        videoOverlayEl.style.cssText = 'position:fixed;inset:0;z-index:9999;display:none;cursor:pointer;background:#000;object-fit:contain;';
         document.body.appendChild(videoOverlayEl);
     }
     const v = videoOverlayEl;
@@ -5358,4 +5407,6 @@ window.ve = {
     loadPage: loadPage, closePage: closePage,
     getActiveContext: () => activeContext,
     getContexts: () => scriptContexts,
+    // ---- 字体 ----
+    setCustomFont: setCustomFont,
 };
