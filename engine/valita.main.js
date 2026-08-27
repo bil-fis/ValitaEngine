@@ -107,6 +107,7 @@ let pluginList = [
 // 插件指令处理器注册表：插件可调用 registerInstructionHandler(type, fn) 注册自定义指令。
 // Plugin instruction handler registry: plugins call registerInstructionHandler(type, fn).
 let pluginHandlers = {};
+
 function registerInstructionHandler(type, handler) {
     if (typeof handler === 'function') {
         pluginHandlers[type] = handler;
@@ -255,12 +256,14 @@ function setCustomFont(family, url) {
             m.addedNodes.forEach(function (node) {
                 if (node.nodeType === 1) {
                     if (node.matches && node.matches(textSel)) node.classList.add(className);
-                    if (node.querySelectorAll) node.querySelectorAll(textSel).forEach(function (c) { c.classList.add(className); });
+                    if (node.querySelectorAll) node.querySelectorAll(textSel).forEach(function (c) {
+                        c.classList.add(className);
+                    });
                 }
             });
         });
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {childList: true, subtree: true});
 
     console.log('setCustomFont:', family, 'class:', className);
     return className;
@@ -516,7 +519,10 @@ function goScript(name, label) {
     }
 
     const ctx = scriptContexts[name];
-    if (!ctx) { console.error('goScript: context not found:', name); return; }
+    if (!ctx) {
+        console.error('goScript: context not found:', name);
+        return;
+    }
 
     ctx.previous = activeContext;
     activeContext = name;
@@ -581,7 +587,8 @@ function loadPage(name, url, options) {
             try {
                 const tmpl = $.templates(rendered);
                 rendered = tmpl.render(options.data || {});
-            } catch (e) { /* 渲染失败则保留原始 HTML */ }
+            } catch (e) { /* 渲染失败则保留原始 HTML */
+            }
         }
         container.innerHTML = rendered;
 
@@ -594,12 +601,19 @@ function loadPage(name, url, options) {
         });
 
         ctx.container = container;
-        ctx.onEnter = function () { container.style.display = 'block'; };
-        ctx.onLeave = function () { container.style.display = 'none'; };
+        ctx.onEnter = function () {
+            container.style.display = 'block';
+        };
+        ctx.onLeave = function () {
+            container.style.display = 'none';
+        };
 
         // 执行页面内 <script>
         container.querySelectorAll('script').forEach(function (s) {
-            try { new Function(s.textContent)(); } catch (e) {}
+            try {
+                new Function(s.textContent)();
+            } catch (e) {
+            }
         });
 
         // 绑定 Tyrano 通用 CSS 钩子
@@ -619,7 +633,9 @@ function loadPage(name, url, options) {
 function bindPageHooks(container, pageName) {
     // 关闭按钮
     container.querySelectorAll('.menu_close').forEach(function (el) {
-        el.addEventListener('click', function () { closePage(); });
+        el.addEventListener('click', function () {
+            closePage();
+        });
     });
     // 存档按钮
     container.querySelectorAll('.menu_save').forEach(function (el) {
@@ -776,7 +792,10 @@ async function loadTyranoPluginMacros(name) {
     const path = (dataPrefix || './data/') + 'others/plugin/' + name + '/init.ks';
     try {
         const resp = await fetch(path);
-        if (!resp.ok) { console.warn('loadTyranoPluginMacros: not found', name); return; }
+        if (!resp.ok) {
+            console.warn('loadTyranoPluginMacros: not found', name);
+            return;
+        }
         const text = await resp.text();
         if (typeof KSConverter !== 'undefined' && typeof KSConverter.registerMacros === 'function') {
             KSConverter.registerMacros(text);
@@ -1136,7 +1155,10 @@ function createContent() {
         // A click while skipping cancels skip mode (does not advance)
         if (gameState.skipMode) {
             gameState.skipMode = false;
-            if (skipTimer) { clearTimeout(skipTimer); skipTimer = null; }
+            if (skipTimer) {
+                clearTimeout(skipTimer);
+                skipTimer = null;
+            }
             return;
         }
         if (gameState.isTitle) return;
@@ -1446,7 +1468,7 @@ function jumpToScenarioLabel(file, label) {
     loadExternalScenario(file).then(newInstrs => {
         script = newInstrs;
         // 跨文件跳转时停止当前 BGM
-        if (typeof stopBgm === 'function') stopBgm({ fadeout: true, time: 500 });
+        if (typeof stopBgm === 'function') stopBgm({fadeout: true, time: 500});
         const ti = label ? script.findIndex(item => item.type === 'label' && item.name === label) : 0;
         currentInstruction = ti !== -1 ? ti + 1 : 0;
         waitingForClick = false;
@@ -3140,6 +3162,7 @@ function playBgMovie(url, options) {
     video.style.height = '100%';
     video.style.objectFit = 'cover';
     video.style.zIndex = '3';  // 背景上面、角色下面
+    video.style.pointerEvents = 'none';  // 点击穿透
     video.style.transition = 'opacity ' + (options.time || 0) + 'ms ease';
     video.style.opacity = '0';
     const chars = document.querySelector('.characters');
