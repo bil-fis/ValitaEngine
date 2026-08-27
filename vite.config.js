@@ -27,6 +27,11 @@ export default defineConfig({
   server: {
     port: 3000,
   },
+  resolve: {
+    alias: {
+      'engine/valita.main.js': resolve(__dirname, 'src/engine/valita.main.js'),
+    },
+  },
   plugins: [
     {
       name: 'copy-static',
