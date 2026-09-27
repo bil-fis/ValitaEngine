@@ -16,6 +16,8 @@ const ENGINE_TPL = path.join(__dirname, 'engine');
 const ENGINE_CACHE = path.join(WORKSPACE, '.engine-cache');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const REPO_ROOT = path.join(__dirname, '..', '..');
+// 发布态（electron/独立包）下用于托管编辑器前端的目录；未设置时回退到 editor/dist
+const EDITOR_DIST = path.join(__dirname, '..', 'dist');
 
 interface ProjectMeta {
   id: string;
@@ -1319,6 +1321,18 @@ async function serveStatic(u: URL, res: http.ServerResponse) {
   }
 }
 
+/** 发布态托管编辑器前端（SPA）：命中文件则返回，否则回退 index.html */
+async function serveFrontend(u: URL, res: http.ServerResponse, feDir: string) {
+  let rel = decodeURIComponent(u.pathname.split('?')[0]);
+  if (rel === '/' || rel === '') rel = '/index.html';
+  const filePath = safeJoin(feDir, rel);
+  if (filePath && existsSync(filePath)) {
+    const st = await stat(filePath);
+    if (!st.isDirectory()) return serveFile(filePath, res);
+  }
+  return serveFile(path.join(feDir, 'index.html'), res);
+}
+
 async function serveFile(filePath: string, res: http.ServerResponse) {
   const buf = await readFile(filePath);
   const ext = path.extname(filePath).toLowerCase();
@@ -1340,6 +1354,9 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     const nu = new URL(u.pathname.slice(2) + u.search, `http://${req.headers.host}`);
     return serveStatic(nu, res);
   }
+  // 发布态（electron/独立包）：存在前端目录则由其托管 SPA（/api、/p 已优先匹配）
+  const feDir = process.env.VALITA_FRONTEND_DIR ? path.resolve(process.env.VALITA_FRONTEND_DIR) : EDITOR_DIST;
+  if (feDir && existsSync(feDir)) return serveFrontend(u, res, feDir);
   if (u.pathname === '/' || u.pathname === '') {
     res.writeHead(302, { Location: '/api/projects' });
     return res.end();

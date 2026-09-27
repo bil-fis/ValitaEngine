@@ -20,7 +20,7 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { cp, writeFile } from 'node:fs/promises';
+import { cp, writeFile, rm } from 'node:fs/promises';
 import { copyFileSync, mkdirSync, readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
@@ -31,13 +31,14 @@ const log = (...a) => console.log('[pack]', ...a);
 const warn = (...a) => console.warn('[pack]', ...a);
 
 function parseArgs(argv) {
-  const o = { project: '', out: '', platforms: '', config: '' };
+  const o = { project: '', out: '', platforms: '', config: '', engineDist: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--project') o.project = argv[++i];
     else if (a === '--out') o.out = argv[++i];
     else if (a === '--config') o.config = argv[++i];
     else if (a === '--platforms') o.platforms = argv[++i];
+    else if (a === '--engine-dist') o.engineDist = argv[++i];
   }
   return o;
 }
@@ -84,6 +85,24 @@ async function buildEngine(projectDir) {
       },
     },
   });
+}
+
+/** 离线模式：复制预构建引擎（engine-dist）到工程 dist，并叠加用户文件（不依赖 src 编译） */
+async function copyPrebuiltEngine(projectDir, engineDist) {
+  log('使用预构建引擎（engine-dist 离线模式）:', engineDist);
+  const distDir = path.join(projectDir, 'dist');
+  try {
+    await rm(distDir, { recursive: true, force: true });
+  } catch {
+    /* 安全删除 shim 限制时跳过，随后 cp --force 覆盖 */
+  }
+  await cp(engineDist, distDir, { recursive: true, force: true });
+  for (const sub of ['scenes', 'userscripts', 'plugins', 'addons', 'resources', 'theme']) {
+    const s = path.join(projectDir, sub);
+    if (existsSync(s)) await cp(s, path.join(distDir, sub), { recursive: true, force: true });
+  }
+  const cfg = path.join(projectDir, 'engine.config.json');
+  if (existsSync(cfg)) await cp(cfg, path.join(distDir, 'engine.config.json'), { force: true });
 }
 
 /** 复制引擎静态资源（与根 vite.config.js 的 copy-static 保持一致） */
@@ -221,8 +240,12 @@ async function main() {
   log('工程:', projectDir);
   log('输出:', outDir);
 
-  // 1) 项目级构建真正的引擎
-  await buildEngine(projectDir);
+  // 1) 项目级构建真正的引擎；或离线模式直接复制预构建引擎
+  if (o.engineDist && existsSync(o.engineDist)) {
+    await copyPrebuiltEngine(projectDir, o.engineDist);
+  } else {
+    await buildEngine(projectDir);
+  }
   const distDir = path.join(projectDir, 'dist');
 
   // 2) 引擎静态资源

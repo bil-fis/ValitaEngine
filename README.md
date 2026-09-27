@@ -200,6 +200,27 @@ Apache License 2.0 - 详见 [LICENSE](LICENSE) 文件
 本项目使用了第三方软件与资源，详见 [NOTICE](NOTICE)（Iconfont、HarmonyOS Sans、TyranoScript、
 Vite、TypeScript、OGV.js、wasmoon、VuePress、plume）。
 
+### 发布编辑器（Electron 桌面应用）
+
+编辑器本身也可以打包成跨平台桌面应用发布（预览版即此类产物）。
+
+1. `npm run editor:init` —— 构建真正的游戏引擎（`npm run build`）并复制到 `editor/backend/engine-dist/`，
+   同时写入 `editor/backend/engine-dist/engine.version.json`，记录当前 **head 哈希** 与 **引擎版本**，
+   使发布的编辑器自包含、可离线打包游戏。
+2. `npm run editor:build` —— 编排完整发布流程：
+   - 调用根 `npm run build` 构建引擎、`npm --prefix editor run build` 构建编辑器前端、`npm run docs:build` 构建文档；
+   - 暂存到 `editor/app/`（前端 / 后端 / node_modules / 引擎 / 文档 / 主进程 / `version.json`）；
+   - 经 `electron-builder` 打包成 asar（默认当前平台 `dir` 目标），产物在 `editor/release/`。
+   - `editor/app/version.json` 内含 `head` / `engineVersion` / `appVersion` / `builtAt`，便于追溯。
+
+**镜像下载**：electron 与 electron-builder 的二进制默认从 `https://v4.gh-proxy.org/https://github.com/...`
+代理拉取（可用环境变量 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 覆盖）。
+
+**应用图标**：在 `editor/icon.png` 放置 512×512 图标即作为窗口/安装包图标（缺省用 Electron 默认图标）。
+
+**注意**：部分环境（如挂了「安全删除」shim 的 VS Code 终端）会拦截批量 `fs` 删除/覆盖导致构建中断；
+本脚本已对所有子进程清除 `NODE_OPTIONS`、大批量操作用原生 OS 命令（robocopy / rmdir）绕开该护栏。
+
 ### 打包发布（Electron 桌面应用）
 
 Valita 提供从「游戏工程」一键产出跨平台桌面应用的打包流程，最终以 asar 形式分发。

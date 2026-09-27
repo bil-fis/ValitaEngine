@@ -16,6 +16,14 @@ node_modules/
 dist/
 build/
 
+# 自动生成的主题内联文件（由 scripts/inline-themes.mjs 产出）
+src/engine/themes.inline.ts
+
+# 编辑器发布构建产物（editor:init / editor:build 生成，体积大，勿提交）
+editor/app/
+editor/release/
+editor/backend/engine-dist/
+
 # Logs
 *.log
 npm-debug.log*
@@ -30,3 +38,4 @@ npm-debug.log*
 
 # 测试文件不能提交！！！！！
 demo/
+*.old*

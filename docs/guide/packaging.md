@@ -91,3 +91,16 @@ dist/
 - electron-builder 默认**只在当前宿主机平台**产出安装包；要一次得到 win/linux/mac 三端，请在各自系统或 CI 矩阵上分别运行（可传 `--platforms` 指定）。
 - Windows 安装包图标推荐 `.ico`；png 可工作但 electron-builder 会告警。
 - 首次运行需联网下载对应平台的 electron 二进制（由 electron / electron-builder 管理）。
+
+## 6. 编辑器自身的发布（预览版）
+
+见 README 的「发布编辑器」一节。核心两步：
+
+- `npm run editor:init`：构建引擎并复制到 `editor/backend/engine-dist/`，写入 `engine.version.json`（head 哈希 + 引擎版本）。
+- `npm run editor:build`：构建前端 + 文档，暂存 `editor/app/`，再经 `electron-builder` 打成 asar，产物 `editor/release/`。
+
+发布的编辑器 `editor/app/version.json` 自带编译时的 head 哈希与引擎版本，便于回溯。
+electron / electron-builder 二进制经 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`（默认 gh-proxy 镜像）下载。
+
+编辑器主进程见 `editor/electron/main.js`：启动后端（`backend/server.ts`，经本地 tsx）后同源加载其托管的
+前端 SPA（后端按 `VALITA_FRONTEND_DIR` 或 `editor/dist` 提供前端），避免 file:// 与 CORS 问题。
