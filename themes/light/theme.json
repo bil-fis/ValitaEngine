@@ -1,0 +1,15 @@
+{
+  "name": "light",
+  "apiVersion": "1.0.0",
+  "description": "Valita 引擎亮色主题。复用 default 主题的结构(html/lua)，仅以亮色 theme.css 覆盖外观。",
+  "design": { "width": 1280, "height": 720 },
+  "components": {
+    "dialog":     { "html": "../default/components/dialog.html",     "logic": "../default/components/dialog.lua" },
+    "controlbar": { "html": "../default/components/controlbar.html", "logic": "../default/components/controlbar.lua" },
+    "title":      { "html": "../default/components/title.html",      "logic": "../default/components/title.lua" },
+    "history":    { "html": "../default/components/history.html",    "logic": "../default/components/history.lua" },
+    "settings":   { "html": "../default/components/settings.html",   "logic": "../default/components/settings.lua" },
+    "cg":         { "html": "../default/components/cg.html",         "logic": "../default/components/cg.lua" },
+    "choice":     { "html": "../default/components/choice.html",     "logic": "../default/components/choice.lua" }
+  }
+}

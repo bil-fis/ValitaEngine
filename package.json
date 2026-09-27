@@ -1,6 +1,6 @@
 {
   "name": "valitaengine",
-  "version": "0.0.1",
+  "version": "0.0.0-alpha.0",
   "description": "A lightweight, browser-based visual novel engine for creating interactive story games.",
   "keywords": [
     "Valita",

@@ -1,0 +1,65 @@
+{
+  "name": "valita-vsc",
+  "displayName": "Valita Script",
+  "description": "Valita Script (.vsc) 语言支持：补全 / 悬停 / 诊断 / 跳转（复用 @valita/vsc-lsp）",
+  "version": "0.0.1",
+  "publisher": "valita",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:vsc"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "vsc",
+        "aliases": [
+          "Valita Script",
+          "vsc"
+        ],
+        "extensions": [
+          ".vsc"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "vsc",
+        "scopeName": "source.vsc",
+        "path": "./syntaxes/vsc.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Valita",
+      "properties": {
+        "valita.serverCommand": {
+          "type": "string",
+          "default": "npx",
+          "description": "启动语言服务器的命令"
+        },
+        "valita.serverArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "tsx",
+            "<editor>/backend/lspServer.ts",
+            "--stdio"
+          ],
+          "description": "语言服务器启动参数（默认以 tsx 运行编辑器内的同一份服务器）"
+        }
+      }
+    }
+  },
+  "extensionDependencies": [],
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

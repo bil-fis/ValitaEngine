@@ -1,59 +1,26 @@
-# 脚本上下文
+---
+title: 脚本上下文 API
+description: context.ts 管理多段剧本上下文与独立 HTML 页面，支撑分支剧情与多页面游戏。本页为函数索引。
+---
 
-## defineScript(name, instructions)
+# 脚本上下文（context）
 
-注册脚本上下文。
+`context.ts` 管理多段剧本上下文与独立 HTML 页面，支撑分支剧情与多页面游戏。下面列出其全部函数，逐一点击查看详细说明。
 
-```js
-defineScript('title', titleInstructions);
-defineScript('game', gameInstructions);
-```
+## 脚本上下文
 
-## goScript(name, label?)
+| 函数 | 说明 |
+| --- | --- |
+| [defineScript](./context/defineScript) | 注册命名脚本上下文（指令数组）。 |
+| [goScript](./context/goScript) | 切换上下文（可跳标签、执行进出钩子）。 |
 
-切换脚本上下文。
+> 切换上下文不影响已注册的指令处理器（`pluginHandlers`）与各模块状态，仅切换「当前执行哪段剧本」。
 
-```js
-goScript('title');           // 从上次位置继续
-goScript('game', 'start');   // 跳到 *start 标签
-```
+## 页面上下文
 
-## loadPage(name, url, options?)
+| 函数 | 说明 |
+| --- | --- |
+| [loadPage](./context/loadPage) | 加载 HTML 页面为独立页面上下文。 |
+| [closePage](./context/closePage) | 返回上一个页面上下文。 |
 
-加载 HTML 页面为独立上下文。
-
-```js
-loadPage('save', './save.html');
-loadPage('load', './load.html', {
-    data: { array_save: [...] },
-    onLoad: function(container) { ... }
-});
-```
-
-## closePage()
-
-关闭当前页面，回到上一页。
-
-```js
-closePage();  // 返回上一个上下文
-```
-
-## 脚本上下文结构
-
-```js
-scriptContexts = {
-    'game': {
-        type: 'script',
-        script: [...],
-        index: 157,
-        callStack: [],
-        sleepStack: [],
-        previous: null,
-    },
-    'save': {
-        type: 'html',
-        container: <div#page-save>,
-        previous: 'game',
-    },
-};
-```
+页面上下文用于实现自定义系统界面（如自制存档列表、设置页），与主剧本上下文独立共存。

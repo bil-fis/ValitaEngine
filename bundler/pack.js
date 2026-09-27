@@ -156,6 +156,19 @@ function resolveIcon(projectDir, icon) {
   return existsSync(abs) ? abs : undefined;
 }
 
+/** electron-builder 只接受 png/ico 图标；若默认图标是 jpg，用 ffmpeg 转 png（无 ffmpeg 则原样回退） */
+function toPngForBuilder(icon) {
+  if (!icon || !/\.jpe?g$/i.test(icon)) return icon;
+  const png = icon.replace(/\.jpe?g$/i, '.png');
+  try {
+    spawnSync('ffmpeg', ['-y', '-i', icon, png], { stdio: 'ignore' });
+    if (existsSync(png)) return png;
+  } catch {
+    /* 忽略，回退原图标 */
+  }
+  return icon;
+}
+
 /** 注入图标与标题到 index.html，并加载 engine/valita.main.js */
 function writeGameHtml(distDir, app, icon) {
   const title = app.title || app.name || 'Valita Game';
@@ -251,8 +264,20 @@ async function main() {
   // 2) 引擎静态资源
   copyEngineStatic(distDir);
 
-  // 3) 注入图标与标题
+  // 3) 注入图标与标题：用户指定 > 工程 logo > 引擎内置 logo.jpg（仓库根）
+  const DEFAULT_LOGO = path.join(REPO_ROOT, 'logo.jpg');
   const icon = resolveIcon(projectDir, bundle.icon || app.logo);
+  if (!icon && existsSync(DEFAULT_LOGO)) {
+    // 复制引擎 logo 进 dist 作为默认图标（HTML favicon 与窗口图标可用 jpg）
+    const dest = path.join(distDir, 'logo.jpg');
+    mkdirSync(path.dirname(dest), { recursive: true });
+    try {
+      copyFileSync(DEFAULT_LOGO, dest);
+    } catch {
+      /* 忽略 */
+    }
+    icon = dest;
+  }
   writeGameHtml(distDir, app, icon);
   if (icon) log('已使用图标:', icon);
   else warn('未找到图标文件，将使用默认图标');
@@ -273,8 +298,8 @@ async function main() {
     ),
   );
 
-  // 5) electron-builder 打包成 asar（跨平台）
-  await electronBuild(distDir, outDir, { app, bundle, icon });
+  // 5) electron-builder 打包成 asar（跨平台）；jpg 图标转 png 以兼容打包器
+  await electronBuild(distDir, outDir, { app, bundle, icon: toPngForBuilder(icon) });
   log('打包完成 →', outDir);
 }
 

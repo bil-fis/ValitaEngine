@@ -1,0 +1,40 @@
+// 星之轨迹 - Valita DSL 示例
+// HMR 模式：改这个文件 vite 会自动热更；Compile 模式：构建期编译为二进制
+@title "星之轨迹"
+@author "Studio Valita"
+
+@bg "bg/school.jpg" fade=800
+@bgm "audio/theme.ogg" loop
+
+@say "yuki" "今天的天空格外晴朗呢。"
+@say "aki" "是啊，就像我们第一次见面的那天。"
+
+@choice "接下来要去哪里？"
+  - "去天台" -> rooftop
+  - "回教室" -> classroom
+
+:rooftop
+@bg "bg/rooftop.jpg" fade=600
+@say "yuki" "从这里能看到整个城市。"
+@jump end
+
+:classroom
+@say "aki" "作业还没写完呢，先别走。"
+@jump end
+
+:end
+@stopBgm
+@say "yuki" "明天见。"
+
+// 条件分支（简写跳转型）：满足则跳到 :secret
+@if f.aff >= 10 -> secret
+
+// 条件分支（内联块型）：自动展开为标签，块内指令按条件执行
+@if f.aff >= 5
+  @say "旁白" "你们的关系越来越好了。"
+@else
+  @say "旁白" "还需要更多时间相处。"
+@endif
+
+:secret
+@say "旁白" "你与她的心更近了一步。"

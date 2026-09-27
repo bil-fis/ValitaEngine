@@ -1,0 +1,14 @@
+<!-- 默认主题 · 设置面板结构 -->
+<!-- #settings-panel 由引擎创建（.settings-panel），本文件是其内部 .settings-box -->
+<!-- 控件 id（set-bgm/set-se/set-voice/set-speed/set-mute/set-skip）由引擎绑定逻辑 -->
+<!-- 关闭按钮用 data-action="closeSettings" 声明（引擎自动绑定 api.closeSettings） -->
+<div class="settings-box">
+    <h2 class="settings-title">设置</h2>
+    <label class="settings-row">BGM 音量 <input type="range" min="0" max="100" id="set-bgm"></label>
+    <label class="settings-row">音效 音量 <input type="range" min="0" max="100" id="set-se"></label>
+    <label class="settings-row">语音 音量 <input type="range" min="0" max="100" id="set-voice"></label>
+    <label class="settings-row">文字 速度 <input type="range" min="0" max="100" id="set-speed"></label>
+    <label class="settings-row"><span>静音</span> <input type="checkbox" id="set-mute"></label>
+    <label class="settings-row"><span>跳过未读</span> <input type="checkbox" id="set-skip"></label>
+    <button class="settings-close" id="set-close" data-action="closeSettings">关闭</button>
+</div>

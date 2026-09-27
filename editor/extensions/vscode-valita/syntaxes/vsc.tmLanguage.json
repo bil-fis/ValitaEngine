@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Valita Script",
+  "scopeName": "source.vsc",
+  "patterns": [{ "include": "#comments" }, { "include": "#commands" }, { "include": "#labels" }, { "include": "#strings" }, { "include": "#numbers" }, { "include": "#variables" }],
+  "repository": {
+    "comments": {
+      "match": "//.*$",
+      "name": "comment.line.double-slash.vsc"
+    },
+    "commands": {
+      "match": "@[A-Za-z_]\\w*",
+      "name": "keyword.control.vsc"
+    },
+    "labels": {
+      "match": "^\\s*:[A-Za-z_]\\w*",
+      "name": "entity.name.tag.vsc"
+    },
+    "strings": {
+      "begin": "\"",
+      "end": "\"",
+      "name": "string.quoted.double.vsc",
+      "patterns": [{ "include": "#variables" }]
+    },
+    "variables": {
+      "match": "\\{[\\w./]+\\}",
+      "name": "variable.predefined.vsc"
+    },
+    "numbers": {
+      "match": "\\b\\d+(\\.\\d+)?\\b",
+      "name": "constant.numeric.vsc"
+    }
+  }
+}

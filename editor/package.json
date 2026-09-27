@@ -1,0 +1,41 @@
+{
+  "name": "valita-editor",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "backend": "tsx backend/server.ts",
+    "dev:all": "vite"
+  },
+  "dependencies": {
+    "@monaco-editor/react": "^4.6.0",
+    "antd": "^6.6.5",
+    "monaco-editor": "^0.52.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite-plugin-monaco-editor": "^1.1.0",
+    "vscode-icons-js": "^11.6.1",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.137",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "unocss": "^66.10.5",
+    "vite": "^5.4.11",
+    "vscode-jsonrpc": "^8.2.0",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12",
+    "ws": "^8.18.0"
+  }
+}

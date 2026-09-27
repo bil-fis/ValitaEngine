@@ -118,6 +118,21 @@ Example:
 - Classes: `PascalCase`
 - Files: `kebab-case` (e.g., `script-gen.js`)
 
+### Documentation
+
+The documentation site is built with VuePress 2 + `vuepress-theme-plume` and written in **Microsoft Learn style**:
+
+- Start each article with a short intro, then an **"In this article"** (本文内容) TOC list of anchor links.
+- Use clear `##` / `###` headings, tables for field/parameter references, and fenced code blocks.
+- Explain **every item in detail** — each config field, each API function, and each script instruction should have its type, default, and behavior described.
+- End with a **Next steps** (后续步骤) section linking related articles.
+- New theme capabilities must be documented in both the guide and the API reference; Lua theme logic
+  lives in the **Lua 运行时** guide and must describe the `api` / `root` / `comp` sandbox and the
+  `themeApi` methods. Remember that theme Lua is **sandboxed**: it can only use `api`, `root`, `comp`
+  and must not reach engine internals directly.
+- Run `npm run docs:dev` to preview locally. Note: under rolldown-vite the SFC type resolution needs
+  `vuePluginOptions.script.fs` (already configured in `docs/.vuepress/config.js`); do not remove it.
+
 ### Pull Request Process
 
 1. Update documentation if needed
@@ -176,6 +191,16 @@ When reporting bugs or requesting features:
    - Actual behavior
    - Screenshots or error messages
    - Environment details (browser, OS)
+
+### Release Process (Valita Editor)
+
+- Bump the version in root `package.json` (SemVer; pre-releases use the `-alpha.N` suffix).
+- `npm run editor:init` then `npm run editor:build` — builds the engine, editor frontend and docs,
+  stages `editor/app`, runs electron-builder (asar) and zips `editor/release/ValitaEditor-<version>-win.zip`.
+- The editor icon defaults to the repository-root `logo.jpg` (auto-converted via ffmpeg); override by
+  replacing `editor/icon.png` before running the build.
+- Tag and push: `git tag -a v<version> -m "ValitaEditor <version>" && git push origin v<version>`.
+- Upload the zip to the GitHub Release for that tag.
 
 ### Questions or Concerns?
 
@@ -297,6 +322,20 @@ function playBgm(url) {
 - 类：使用帕斯卡命名法
 - 文件：使用短横线命名法（如 `script-gen.js`）
 
+### 文档
+
+文档站点使用 VuePress 2 + `vuepress-theme-plume` 构建，采用 **Microsoft Learn 风格** 撰写：
+
+- 每篇文章开头给出简短引言，再列出「本文内容」锚点目录。
+- 使用清晰的 `##` / `###` 标题，字段/参数用表格，代码用围栏代码块。
+- **逐条详细说明**：每个配置项、每个 API 函数、每条脚本指令都应说明其类型、默认值与行为。
+- 结尾给出「后续步骤」并链接相关文章。
+- 新增主题能力须同时在指南与 API 参考中说明；主题 Lua 逻辑归入「Lua 运行时」指南，需描述
+  `api` / `root` / `comp` 沙箱与 `themeApi` 方法。注意主题 Lua 为**沙箱环境**：只能使用
+  `api`、`root`、`comp`，不得直接访问引擎内部。
+- 本地预览运行 `npm run docs:dev`。注意：rolldown-vite 下 SFC 类型解析需要
+  `vuePluginOptions.script.fs`（已在 `docs/.vuepress/config.js` 配置），请勿移除。
+
 ### Pull Request 流程
 
 1. 如需要，更新文档
@@ -355,6 +394,15 @@ function playBgm(url) {
    - 实际行为
    - 截图或错误消息
    - 环境详情（浏览器、操作系统）
+
+### 发布流程（Valita Editor）
+
+- 在根 `package.json` 中更新版本号（语义化版本；预发布使用 `-alpha.N` 后缀）。
+- 依次 `npm run editor:init`、`npm run editor:build`：构建引擎、编辑器前端与文档，暂存 `editor/app`，
+  经 electron-builder 打包为 asar，并压缩 `editor/release/ValitaEditor-<version>-win.zip`。
+- 编辑器图标默认使用根 `logo.jpg`（经 ffmpeg 自动转换）；如需自定义可在构建前替换 `editor/icon.png`。
+- 打标签并推送：`git tag -a v<version> -m "ValitaEditor <version>" && git push origin v<version>`。
+- 将该 zip 作为对应标签的 GitHub Release 资源上传。
 
 ### 有问题或疑问？
 

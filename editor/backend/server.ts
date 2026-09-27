@@ -222,7 +222,14 @@ if (typeof startGame === 'function') startGame();
 function runPack(projectDir: string, outDir: string): Promise<{ log: string[] }> {
   return new Promise((resolve, reject) => {
     const packPath = path.join(REPO_ROOT, 'bundler', 'pack.js');
-    const child = spawn(process.execPath, [packPath, '--project', projectDir, '--out', outDir], {
+    const args = [packPath, '--project', projectDir, '--out', outDir];
+    // 发布态（应用内不含引擎源码 src/engine）时，走预构建引擎副本 engine-dist 离线打包
+    const hasEngineSrc = existsSync(path.join(REPO_ROOT, 'src', 'engine'));
+    if (!hasEngineSrc) {
+      const engineDist = path.join(REPO_ROOT, 'backend', 'engine-dist');
+      if (existsSync(engineDist)) args.push('--engine-dist', engineDist);
+    }
+    const child = spawn(process.execPath, args, {
       cwd: REPO_ROOT,
       env: { ...process.env },
       stdio: ['ignore', 'pipe', 'pipe'],

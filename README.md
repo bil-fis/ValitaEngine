@@ -1,5 +1,7 @@
 # Valita Engine
 
+![Valita Engine](logo.jpg)
+
 [English](#english) | [中文](#中文)
 
 ---
@@ -209,14 +211,16 @@ Vite、TypeScript、OGV.js、wasmoon、VuePress、plume）。
    使发布的编辑器自包含、可离线打包游戏。
 2. `npm run editor:build` —— 编排完整发布流程：
    - 调用根 `npm run build` 构建引擎、`npm --prefix editor run build` 构建编辑器前端、`npm run docs:build` 构建文档；
-   - 暂存到 `editor/app/`（前端 / 后端 / node_modules / 引擎 / 文档 / 主进程 / `version.json`）；
-   - 经 `electron-builder` 打包成 asar（默认当前平台 `dir` 目标），产物在 `editor/release/`。
+   - 暂存到 `editor/app/`（前端 / 后端 / node_modules / 引擎 / 文档 / 主进程 / `version.json`，并附带 `engine-src/` 引擎源码以便离线复现与参考）；
+   - 经 `electron-builder` 打包成 asar（默认当前平台 `dir` 目标），产物在 `editor/release/win-unpacked`；
+   - 打包完成后压缩为发布 zip：`editor/release/ValitaEditor-<version>-win.zip`（作为 GitHub Release 资源）；
    - `editor/app/version.json` 内含 `head` / `engineVersion` / `appVersion` / `builtAt`，便于追溯。
+   - 发布后打标签：`git tag -a v<version> -m "ValitaEditor <version>" && git push origin v<version>`。
 
 **镜像下载**：electron 与 electron-builder 的二进制默认从 `https://v4.gh-proxy.org/https://github.com/...`
 代理拉取（可用环境变量 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR` 覆盖）。
 
-**应用图标**：在 `editor/icon.png` 放置 512×512 图标即作为窗口/安装包图标（缺省用 Electron 默认图标）。
+**应用图标**：默认使用仓库根 `logo.jpg`（引擎 logo），`editor:build` 会自动经 ffmpeg 生成 512×512 的 `editor/icon.png` 作为窗口/安装包图标；如需自定义可在运行 `editor:build` 前手动替换该文件。
 
 **注意**：部分环境（如挂了「安全删除」shim 的 VS Code 终端）会拦截批量 `fs` 删除/覆盖导致构建中断；
 本脚本已对所有子进程清除 `NODE_OPTIONS`、大批量操作用原生 OS 命令（robocopy / rmdir）绕开该护栏。

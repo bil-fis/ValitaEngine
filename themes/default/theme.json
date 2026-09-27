@@ -1,0 +1,15 @@
+{
+  "name": "default",
+  "apiVersion": "1.0.0",
+  "description": "Valita 引擎默认主题。全部 UI 由独立 html 描述结构，交互通过 data-action 声明式绑定到引擎 api，逻辑(lua)仅负责 UI 自身特效。",
+  "design": { "width": 1280, "height": 720 },
+  "components": {
+    "dialog":     { "html": "components/dialog.html",     "logic": "components/dialog.lua" },
+    "controlbar": { "html": "components/controlbar.html", "logic": "components/controlbar.lua" },
+    "title":      { "html": "components/title.html",      "logic": "components/title.lua" },
+    "history":    { "html": "components/history.html",    "logic": "components/history.lua" },
+    "settings":   { "html": "components/settings.html",    "logic": "components/settings.lua" },
+    "cg":         { "html": "components/cg.html",         "logic": "components/cg.lua" },
+    "choice":     { "html": "components/choice.html",     "logic": "components/choice.lua" }
+  }
+}

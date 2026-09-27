@@ -92,6 +92,148 @@ Copyright (c) 2013-2023 Brion Vibber
 
 ===========================================================================
 
+7. Lua & wasmoon (Lua runtime)
+
+Valita Engine runs theme logic in a real Lua 5.x virtual machine compiled to WebAssembly,
+via the wasmoon library.
+
+- Lua language: https://www.lua.org/  — PUC-Rio (Lua is licensed under the MIT License).
+- wasmoon: https://github.com/ceifa/wasmoon
+  License: MIT
+  Copyright (c) ceifa
+
+wasmoon provides the Lua interpreter (`glue.wasm`) used by the engine's `luaRuntime.ts`.
+The engine does NOT bundle or redistribute the Lua source tree; only the wasmoon-compiled
+runtime is included.
+
+===========================================================================
+
+8. Vue / VuePress / vuepress-theme-plume (documentation toolchain)
+
+The documentation site is built with Vue, VuePress 2, and vuepress-theme-plume.
+
+- Vue: https://vuejs.org/  License: MIT  Copyright (c) 2014-present Evan You and Vue contributors
+- VuePress: https://v2.vuepress.vuejs.org/  License: MIT
+- vuepress-theme-plume: https://plume.pengzhanbo.cn/  License: MIT  Copyright pengzhanbo
+
+Note: VuePress 2 (rc) uses rolldown-vite as its bundler; the resulting dev/build behavior
+is covered by the respective projects' licenses.
+
+===========================================================================
+
+9. Electron (editor desktop shell)
+
+The Valita Editor is packaged as a cross-platform desktop application using Electron.
+
+Electron: https://www.electronjs.org/
+License: MIT
+Copyright (c) GitHub and Electron contributors
+
+===========================================================================
+
+10. Monaco Editor (script editor in the editor frontend)
+
+The editor frontend uses Monaco Editor (via @monaco-editor/react + monaco-editor)
+to provide the scenario/script editing experience.
+
+Monaco Editor: https://microsoft.github.io/monaco-editor/
+License: MIT
+Copyright (c) Microsoft Corporation
+
+===========================================================================
+
+11. React (editor frontend UI framework)
+
+The editor frontend is built with React.
+
+React: https://react.dev/
+License: MIT
+Copyright (c) Meta Platforms, Inc. and its affiliates
+
+===========================================================================
+
+12. Ant Design (antd, editor frontend UI components)
+
+The editor frontend uses the Ant Design component library.
+
+Ant Design: https://ant.design/
+License: MIT
+Copyright (c) Ant UED, Alibaba
+
+===========================================================================
+
+13. Zustand (editor frontend state management)
+
+Zustand: https://github.com/pmndrs/zustand
+License: MIT
+Copyright (c) Paul Henschel and pmndrs contributors
+
+===========================================================================
+
+14. UnoCSS (editor frontend atomic CSS engine)
+
+UnoCSS: https://unocss.dev/
+License: MIT
+Copyright (c) Anthony Fu and UnoCSS contributors
+
+===========================================================================
+
+15. VS Code Language Server Protocol implementation (editor LSP)
+
+The in-editor language services are built on the VS Code LSP libraries
+(vscode-languageserver / vscode-jsonrpc / vscode-languageserver-textdocument).
+
+License: MIT
+Copyright (c) Microsoft Corporation
+
+===========================================================================
+
+16. lucide icons / @iconify-json/lucide (editor frontend icons)
+
+Editor icons come from lucide, packaged via Iconify.
+
+- lucide: https://lucide.dev/  License: ISC
+- Iconify: https://iconify.design/  License: MIT
+
+===========================================================================
+
+17. vscode-icons-js (file icons in the editor)
+
+vscode-icons-js: https://github.com/vscode-icons/vscode-icons-js
+License: MIT
+
+===========================================================================
+
+18. ws (WebSocket, editor backend)
+
+ws: https://github.com/websockets/ws
+License: MIT
+Copyright (c) Eugene Ostroukhov
+
+===========================================================================
+
+19. concurrently (development script runner)
+
+concurrently: https://github.com/open-cli-tools/concurrently
+License: MIT
+
+===========================================================================
+
+20. vite-plugin-monaco-editor (editor build plugin)
+
+License: MIT
+
+===========================================================================
+
+21. Other build-time dependencies
+
+Remaining build-time dependencies (e.g. @vitejs/plugin-vue, @vuepress/bundler-vite,
+@vuepress/bundler-webpack, electron-builder, tsx, @types/* and others) are distributed
+under their respective MIT / Apache-2.0 licenses. Refer to each project's official
+statement for the authoritative terms.
+
+===========================================================================
+
 Additional Information
 
 - Apache License 2.0 applies to the Valita Engine source code

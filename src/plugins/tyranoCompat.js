@@ -127,7 +127,7 @@
         });
         var mouseMap = cfg.mouse || {};
         document.addEventListener('contextmenu', function (e) {
-            if (mouseMap['right'] === 'hidemessage') {
+            if (mouseMap['right'] === 'hidemessage' && typeof gameState !== 'undefined' && !gameState.isTitle) {
                 if (typeof toggleDialogBox === 'function') toggleDialogBox();
             }
             e.preventDefault();

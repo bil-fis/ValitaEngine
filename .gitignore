@@ -39,3 +39,18 @@ npm-debug.log*
 # 测试文件不能提交！！！！！
 demo/
 *.old*
+
+# 文档构建缓存与产物（VuePress / plume）
+docs/.vuepress/.cache/
+docs/.vuepress/.temp/
+docs/.vuepress/dist/
+
+# 覆盖率
+coverage/
+
+# IDE / 工具产生的项目数据
+.codebuddy/
+
+# 编辑器构建临时日志
+editor/build-out.txt
+editor/tsc-out.txt

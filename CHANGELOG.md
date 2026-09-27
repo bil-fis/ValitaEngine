@@ -11,7 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## English
 
-### [Unreleased]
+### [0.0.0-alpha.0] - 2026-09-27
+
+#### Added
+- **Valita Editor first alpha release**: the editor can be packaged as a cross-platform desktop app; `editor:build` produces a self-contained release (with engine source) and compresses it to `ValitaEditor-<version>-win.zip`. When no game icon is specified, the engine HTML and packaged output now default to the repository-root `logo.jpg`. Docs site and README adopt this logo consistently.
+- **Theme compiled into engine JS**: `scripts/inline-themes.mjs` reads every theme's component HTML / logic (Lua | JS) / `theme.css` and generates `src/engine/themes.inline.ts`; the build inlines themes so the runtime needs no `themes/` directory and issues zero `fetch('/themes/...')`.
+- **Configurable letterbox color**: new `app.letterbox` in `engine.config.json` (injected as the `--vt-letterbox` CSS variable, always winning over theme styles).
+- **Lua runtime docs**: new guide "Lua 运行时" documenting wasmoon + `glue.wasm` integration, the `api` / `root` / `comp` sandbox, the full `themeApi` method reference, and the `onDialog` event bus.
+- **Microsoft Learn-style documentation**: guides and API reference rewritten with detailed per-item explanations; added the Lua chapter.
+- **Single-line control bar**: the control bar is now a single row; dialog box and control bar dimensions reduced.
+
+#### Changed
+- Aligned documentation toolchain to plume requirements: `vue` `^3.5.0`, `engines.node` `>=20.19.0`, `vuepress-theme-plume` `^1.0.0-rc.211`.
+- `vite.config.js` now uses a function form with `__INLINE_THEMES__` define (`true` on build, `false` on dev) and an `inline-themes` build plugin.
+
+#### Fixed
+- Documentation dev/build: provide a `node:fs`-based `fs` to `@vitejs/plugin-vue` via `vuePluginOptions.script.fs` so SFC `defineProps<ImportedType>()` type resolution works under rolldown-vite (no more "No fs option provided to compileScript in non-Node environment").
 
 ### [0.0.1] - 2025-01-18
 
@@ -59,7 +74,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Chinese
 
-### [未发布]
+### [0.0.0-alpha.0] - 2026-09-27
+
+#### 新增
+- **Valita Editor 首个 alpha 发布**：编辑器可打包为跨平台桌面应用；`editor:build` 产出自包含发布包（含引擎源码）并压缩为 `ValitaEditor-<version>-win.zip`。未指定游戏图标时，引擎 HTML 与打包产物默认使用仓库根 `logo.jpg`；文档站与 README 统一采用该 logo。
+- **主题编译进引擎 JS**：`scripts/inline-themes.mjs` 读取每个主题的组件 HTML / 逻辑（Lua | JS）/ `theme.css` 并生成 `src/engine/themes.inline.ts`；构建期内联主题，运行时无需 `themes/` 目录，且不发起任何 `fetch('/themes/...')`。
+- **可配置留白颜色**：`engine.config.json` 新增 `app.letterbox`（注入为 `--vt-letterbox` CSS 变量，优先级高于主题样式）。
+- **Lua 运行时文档**：新增指南「Lua 运行时」，讲解 wasmoon + `glue.wasm` 集成、`api` / `root` / `comp` 沙箱、完整的 `themeApi` 方法参考与 `onDialog` 事件总线。
+- **Microsoft Learn 风格文档**：指南与 API 参考重写为详尽的分条说明，并新增 Lua 章节。
+- **控制栏单行化**：控制栏改为单行；对话框与控制栏尺寸缩小。
+
+#### 变更
+- 文档工具链对齐 plume 要求：`vue` 升至 `^3.5.0`、`engines.node` 为 `>=20.19.0`、`vuepress-theme-plume` 升至 `^1.0.0-rc.211`。
+- `vite.config.js` 改为函数式，新增 `__INLINE_THEMES__` define（构建期 `true`、开发期 `false`）与 `inline-themes` 构建插件。
+
+#### 修复
+- 文档开发/构建：经 `vuePluginOptions.script.fs` 向 `@vitejs/plugin-vue` 提供基于 `node:fs` 的 `fs` 实现，使 rolldown-vite 下 SFC 的 `defineProps<导入类型>()` 类型解析可用（不再报 "No fs option provided to compileScript in non-Node environment"）。
 
 ### [0.0.1] - 2025-01-18
 
@@ -105,5 +135,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-[Unreleased]: https://github.com/yourusername/ValitaEngine/compare/v0.0.1...HEAD
-[0.0.1]: https://github.com/yourusername/ValitaEngine/releases/tag/v0.0.1
+[0.0.0-alpha.0]: https://github.com/bil-fis/ValitaEngine/releases/tag/v0.0.0-alpha.0
+[0.0.1]: https://github.com/bil-fis/ValitaEngine/releases/tag/v0.0.1
+[Unreleased]: https://github.com/bil-fis/ValitaEngine/compare/v0.0.0-alpha.0...HEAD
