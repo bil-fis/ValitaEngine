@@ -2,6 +2,9 @@
   "app": {
     "name": "Valita Engine",
     "version": "0.0.1",
+    "theme": "default",
+    "title": "Valita Engine",
+    "letterbox": "#000",
     "window": {
       "width": 1280,
       "height": 720,
@@ -20,5 +23,10 @@
     "sndPrefix": "./data/sound/",
     "videoPrefix": "./data/video/",
     "imagePrefix": "./data/image/"
+  },
+  "bundle":{
+    "type": "electron",
+    "icon": "./icon.png",
+    "out":""
   }
 }

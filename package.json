@@ -22,18 +22,34 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:themes": "node scripts/inline-themes.mjs",
+    "preview": "vite preview --port 3000",
+    "docs:dev": "vuepress dev docs",
+    "docs:build": "vuepress build docs",
+    "docs:preview": "vuepress preview docs",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "electron:dev": "electron bundler/main.js --dev",
+    "pack": "node bundler/pack.js",
+    "editor": "npm --prefix editor run dev:all"
   },
   "dependencies": {
     "electron": "^44.0.0",
-    "ogv": "^1.9.0"
+    "ogv": "^1.9.0",
+    "wasmoon": "^1.16.0"
+  },
+  "devDependencies": {
+    "@vuepress/bundler-vite": "^2.0.0-rc.31",
+    "@vuepress/bundler-webpack": "^2.0.0-rc.31",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2",
+    "electron-builder": "^25.1.8",
+    "vue": "^3.5.0",
+    "vuepress": "^2.0.0-rc.31",
+    "vuepress-theme-plume": "^1.0.0-rc.211"
   },
   "main": "index.js",
-  "devDependencies": {
-    "typescript": "^7.0.2",
-    "vite": "^8.2.2"
-  },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  }
 }
